@@ -1,0 +1,30 @@
+{
+  "convention": 1,
+  "id": "coralpick",
+  "appName": "CoralPick",
+  "displayName": "CoralPick",
+  "repository": "AoHaneX/coralpick",
+  "executable": "CoralPick.exe",
+  "installer": true,
+  "versionSources": [
+    {
+      "file": "src/coralpick/__init__.py",
+      "pattern": "^__version__ = \"([^\"]+)\""
+    }
+  ],
+  "changelog": "CHANGELOG.md",
+  "userData": [
+    {
+      "path": "%LOCALAPPDATA%\\BlueShrimp\\CoralPick",
+      "content": "Préférences, couleur active et favoris"
+    },
+    {
+      "path": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run (valeur CoralPick)",
+      "content": "Lancement au démarrage, seulement s'il est activé ; retiré par la désinstallation"
+    }
+  ],
+  "notes": [
+    "Aucun pixel n'est enregistré, le presse-papiers n'est jamais lu et l'application ne fait aucun appel réseau.",
+    "La pipette exige Windows 10 version 2004 ou plus récent (exclusion de la capture)."
+  ]
+}

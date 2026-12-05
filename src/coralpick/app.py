@@ -1,0 +1,250 @@
+"""Wiring: settings, window, pipette, global shortcut, notification area and single instance."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QAbstractNativeEventFilter, QByteArray, QObject, QTimer
+from PySide6.QtGui import QAction, QGuiApplication
+from PySide6.QtNetwork import QLocalServer
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+
+from . import theme, winapi
+from .autostart import Autostart, RunKey, current_command
+from .color import ColorModel, parse_hex, to_rgb_text
+from .favorites import Favorites
+from .hotkey import HotkeyError, HotkeyManager, Registrar, display_hotkey
+from .overlay import Pipette
+from .session import ClipboardError, Outcome, PickerSession
+from .settings import Settings, SettingsStore
+from .window import MainWindow, SettingsDialog
+
+
+class QtClipboard:
+    def set_text(self, text: str) -> None:
+        clipboard = QGuiApplication.clipboard()
+        clipboard.setText(text)
+        # Qt reports no error, but it only owns the clipboard if Windows accepted the data.
+        if not clipboard.ownsClipboard():
+            raise ClipboardError(text)
+
+
+class HotkeyFilter(QAbstractNativeEventFilter):
+    def __init__(self, app: CoralPickApp) -> None:
+        super().__init__()
+        self.app = app
+
+    def nativeEventFilter(self, event_type: QByteArray | bytes, message: int) -> tuple[bool, int]:  # type: ignore[override]
+        msg = winapi.message(int(message))
+        if msg.message == winapi.WM_HOTKEY:
+            self.app.hotkey_pressed(int(msg.wParam))
+            return True, 0
+        return False, 0
+
+
+class CoralPickApp(QObject):
+    def __init__(
+        self,
+        qapp: QApplication,
+        store: SettingsStore,
+        run_key: RunKey,
+        registrar: Registrar,
+        server_name: str | None = None,
+        background: bool = False,
+    ) -> None:
+        super().__init__()
+        self.qapp, self.store, self.registrar = qapp, store, registrar
+        self.settings: Settings = store.load()
+        self.autostart = Autostart(run_key, current_command())
+        self.model = ColorModel(parse_hex(self.settings.color) or (0, 0, 0))
+        self.favorites = Favorites(self.settings.favorites)
+        self.window = MainWindow(self.model, self.favorites, theme.title_font(), self.settings.pinned)
+        self.window.set_capture_exclusion(lambda on: winapi.exclude_from_capture(int(self.window.winId()), on))
+        self.clipboard = QtClipboard()
+        self.pipette = Pipette(registrar, lambda: self.settings.magnifier)
+        self.session = PickerSession(self.window, self.pipette, self.pipette, self.clipboard, self.picked)
+        self.pipette.session = self.session
+        self.hotkeys = HotkeyManager(registrar)
+        self.filter = HotkeyFilter(self)
+        qapp.installNativeEventFilter(self.filter)
+
+        self._save_timer = QTimer(self, singleShot=True, interval=500)
+        self._save_timer.timeout.connect(self.save)
+        self.model.subscribe(lambda _model: self._save_timer.start())
+        self.window.pickRequested.connect(self.session.start)
+        self.window.copyRequested.connect(self.copy)
+        self.window.settingsRequested.connect(self.open_settings)
+        self.window.pinToggled.connect(self._pinned)
+        self.window.favoritesChanged.connect(self.save)
+        self.window.hideRequested.connect(self.hide_window)
+        self.window.closeRequested.connect(self.close_window)
+        qapp.aboutToQuit.connect(self.shutdown)
+
+        self.tray = QSystemTrayIcon(theme.app_icon(), self)
+        menu = QMenu()
+        open_action = QAction("Ouvrir CoralPick", menu)
+        open_action.triggered.connect(self.window.bring_to_front)
+        quit_action = QAction("Quitter", menu)
+        quit_action.triggered.connect(self.qapp.quit)
+        menu.addAction(open_action)
+        menu.addSeparator()
+        menu.addAction(quit_action)
+        menu.setDefaultAction(open_action)
+        self._menu = menu
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(self._tray_activated)
+        self.tray.messageClicked.connect(self.window.bring_to_front)
+        self.has_tray = QSystemTrayIcon.isSystemTrayAvailable()
+        if self.has_tray:
+            self.tray.show()
+        self._told_about_tray = False
+
+        hotkey_error = None
+        try:
+            self.hotkeys.apply(self.settings.hotkey)
+        except HotkeyError as error:
+            hotkey_error = f"{error} Choisissez-en un autre dans les paramètres."
+        self._update_tooltip()
+
+        self.server: QLocalServer | None = None
+        if server_name:
+            self.server = QLocalServer(self)
+            self.server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+            QLocalServer.removeServer(server_name)
+            self.server.listen(server_name)
+            self.server.newConnection.connect(self._other_instance)
+
+        if not background or not self.has_tray:
+            self.window.bring_to_front()
+        if hotkey_error:
+            self.notify(hotkey_error, error=True)
+
+    # -- actions
+    def hotkey_pressed(self, hotkey_id: int) -> None:
+        if self.pipette.hotkey(hotkey_id):
+            return
+        if hotkey_id == self.hotkeys.current_id:
+            self.session.start()  # ignored while a session is open
+
+    def picked(self, outcome: Outcome) -> None:
+        if outcome.kind == "picked" and outcome.color:
+            self.model.set_hex(outcome.color)
+            self.save()
+            self.window.show_status(outcome.message, error=not outcome.copied)
+        elif outcome.kind == "failed":
+            self.notify(outcome.message, error=True)
+
+    def copy(self, kind: str) -> None:
+        text = self.model.hex if kind == "hex" else to_rgb_text(self.model.rgb)
+        try:
+            self.clipboard.set_text(text)
+        except ClipboardError:
+            self.window.show_status("Copie impossible : le presse-papiers est occupé. Réessayez.", error=True)
+            return
+        self.window.show_status("HEX copié" if kind == "hex" else "RVB copié")
+
+    def notify(self, text: str, error: bool = False) -> None:
+        if self.window.isVisible() and not self.window.isMinimized():
+            self.window.show_status(text, error)
+        elif self.has_tray:
+            icon = QSystemTrayIcon.MessageIcon.Warning if error else QSystemTrayIcon.MessageIcon.Information
+            self.tray.showMessage("CoralPick", text, icon, 6000)
+        else:
+            self.window.bring_to_front()
+            self.window.show_status(text, error)
+
+    def hide_window(self) -> None:
+        self.window.hide()
+        if self.has_tray and not self._told_about_tray:
+            self._told_about_tray = True
+            shortcut = display_hotkey(self.hotkeys.current) if self.hotkeys.current else "le menu"
+            self.tray.showMessage("CoralPick", f"CoralPick reste dans la zone de notification ({shortcut}).",
+                                  QSystemTrayIcon.MessageIcon.Information, 4000)  # fmt: skip
+
+    def close_window(self) -> None:
+        # Without a notification area a hidden window could not be reopened: quit instead.
+        if self.settings.close_to_tray and self.has_tray:
+            self.hide_window()
+        else:
+            self.qapp.quit()
+
+    def open_settings(self) -> None:
+        dialog = SettingsDialog(
+            self.window,
+            self.hotkeys.current or self.settings.hotkey,
+            self.change_hotkey,
+            self.autostart.is_enabled(),
+            self.change_autostart,
+            self.settings.magnifier,
+            self._magnifier,
+            self.settings.close_to_tray,
+            self._close_to_tray,
+        )
+        dialog.exec()
+
+    def change_hotkey(self, text: str) -> str | None:
+        try:
+            self.settings.hotkey = self.hotkeys.apply(text)
+        except HotkeyError as error:
+            return str(error)
+        self._update_tooltip()
+        self.save()
+        return None
+
+    def change_autostart(self, enabled: bool) -> str | None:
+        try:
+            self.autostart.set_enabled(enabled)
+        except OSError as error:
+            return f"Le démarrage automatique n'a pas pu être modifié ({error.strerror or error})."
+        return None
+
+    def _magnifier(self, enabled: bool) -> None:
+        self.settings.magnifier = enabled
+        self.save()
+
+    def _close_to_tray(self, enabled: bool) -> None:
+        self.settings.close_to_tray = enabled
+        self.save()
+
+    def _pinned(self, pinned: bool) -> None:
+        self.settings.pinned = pinned
+        self.save()
+
+    def _tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.window.bring_to_front()
+
+    def _update_tooltip(self) -> None:
+        shortcut = display_hotkey(self.hotkeys.current) if self.hotkeys.current else "aucun raccourci"
+        self.tray.setToolTip(f"CoralPick — {shortcut}")
+
+    def _other_instance(self) -> None:
+        socket = self.server.nextPendingConnection() if self.server is not None else None
+        if socket is None:
+            return
+
+        def read() -> None:
+            if bytes(socket.readAll().data()).strip() != b"background":
+                self.window.bring_to_front()
+            socket.disconnectFromServer()
+
+        socket.readyRead.connect(read)
+        socket.disconnected.connect(socket.deleteLater)
+
+    def save(self) -> None:
+        self.settings.color = self.model.hex
+        self.settings.favorites = self.favorites.slots
+        try:
+            self.store.save(self.settings)
+        except OSError as error:
+            self.notify(f"Les préférences n'ont pas pu être enregistrées ({error.strerror or error}).", error=True)
+
+    def shutdown(self) -> None:
+        """Quitter: close any pipette, free the shortcut and the tray icon, keep the preferences."""
+        self.session.cancel()
+        self.hotkeys.close()
+        self.registrar.unregister(9)
+        self.qapp.removeNativeEventFilter(self.filter)
+        self.tray.hide()
+        if self.server is not None:
+            self.server.close()
+        self._save_timer.stop()
+        self.save()

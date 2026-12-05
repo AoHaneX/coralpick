@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coralpick"
+dynamic = ["version"]
+description = "Pipette de couleurs à l'écran pour Windows (suite ReefKit)"
+readme = "README.md"
+authors = [{ name = "AoHane" }]
+# Code under MIT; Cory artwork reserved (see LICENSE); bundled Chakra Petch font under OFL.
+license = "MIT AND LicenseRef-CoralPick-Assets AND OFL-1.1"
+license-files = ["LICENSE", "src/coralpick/assets/licenses/*.txt"]
+requires-python = ">=3.11"
+# Essentials only: CoralPick needs QtWidgets, QtGui and QtNetwork (single instance), nothing from Addons.
+dependencies = ["PySide6-Essentials>=6.8,<7"]
+classifiers = [
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: French",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.14,<1", "mypy>=1.13"]
+audit = ["bandit>=1.9,<2", "pip-audit>=2.10,<3"]
+# Pillow builds the .ico from the PNG icons during the PyInstaller build only.
+build = ["pyinstaller>=6.11,<7", "Pillow>=11,<14"]
+
+[project.gui-scripts]
+coralpick = "coralpick.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "coralpick.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+coralpick = ["assets/branding/*.png", "assets/icons/*.png", "assets/backgrounds/*.webp", "assets/fonts/*.ttf", "assets/licenses/*.txt", "assets/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["build", "dist", "release"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/coralpick"]
+warn_unused_ignores = true
+check_untyped_defs = true
+disallow_untyped_defs = true
