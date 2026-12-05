@@ -35,7 +35,11 @@ def self_test(report: Path) -> int:
 
         _app = QApplication.instance() or QApplication(["coralpick"])
         lines.append(f"CoralPick {__version__}")
-        _check(not theme.app_icon().isNull() and not theme.glyph("settings").isNull(), "icônes introuvables")
+        _check(
+            not theme.app_icon().isNull()
+            and all(not theme.glyph(kind).isNull() for kind in ("settings", "pin", "close")),
+            "icônes introuvables",
+        )
         _check(not theme.background().isNull(), "fond introuvable (module d'image WebP de Qt ?)")
         font = theme.title_font()
         _check(font != "Consolas", "police Chakra Petch introuvable")

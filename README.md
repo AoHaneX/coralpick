@@ -121,7 +121,7 @@ contenus protégés, compte Windows standard. Limites attendues :
 
 - `src/coralpick/` : `color.py`, `favorites.py`, `settings.py`, `hotkey.py`, `autostart.py`, `geometry.py`,
   `session.py` (logique sans Windows) ; `winapi.py` (Win32 par ctypes) ; `window.py`, `overlay.py`, `app.py`,
-  `theme.py` (interface) ; `assets/` (Cory, engrenage ReefKit, fond marin, Chakra Petch).
+  `theme.py` (interface) ; `assets/` (Cory, icônes ReefKit, fond marin, Chakra Petch).
 - `tests/` : pytest, doubles pour le registre, les raccourcis et le presse-papiers.
 - `packaging/` : PyInstaller, Inno Setup, outil de release commun ReefKit.
 - `scripts/` : contrôles, build, icônes, recette de la pipette.

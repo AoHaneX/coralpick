@@ -5,11 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QFontDatabase, QIcon, QPixmap
 
 ASSETS = Path(__file__).resolve().parent / "assets"
-COPPER = "#CE9258"  # metal: glyphs, 5.3:1 on abyssal blue
 CYAN = "#27E0FF"  # border.focus
 ABYSS = "#082D4D"  # fields and empty favorites
 SURFACE = "#123A50"  # secondary buttons
@@ -37,36 +35,10 @@ def title_font() -> str:
     return families[0] if families else "Consolas"
 
 
-def glyph(kind: str, color: str = COPPER) -> QIcon:
-    """ReefKit's own icon when the suite has one (settings); otherwise a small copper line icon,
-    drawn at 4x then scaled by Qt. Pin, close and remove have no suite icon yet (see assets/ASSETS.md)."""
-    if kind == "settings":
-        return QIcon(str(ASSETS / "icons" / "settings.png"))
-    pixmap = QPixmap(64, 64)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(QColor(color), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-    painter.setPen(pen)
-    if kind == "close":
-        painter.drawLine(18, 18, 46, 46)
-        painter.drawLine(46, 18, 18, 46)
-    elif kind in ("pin", "pinned"):
-        painter.translate(32, 32)
-        painter.rotate(0 if kind == "pinned" else 40)
-        head = QPainterPath()
-        head.addRoundedRect(QRectF(-11, -26, 22, 18), 4, 4)
-        if kind == "pinned":
-            painter.fillPath(head, QColor(color))
-        painter.drawPath(head)
-        painter.drawLine(-17, -6, 17, -6)
-        painter.drawLine(0, -6, 0, 26)
-    elif kind == "remove":
-        painter.setPen(QPen(QColor("#001A2A"), 7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(20, 20, 44, 44)
-        painter.drawLine(44, 20, 20, 44)
-    painter.end()
-    return QIcon(pixmap)
+def glyph(kind: str) -> QIcon:
+    """ReefKit's own pixel-art icons (assets/icons, see assets/ASSETS.md): settings, pin and close.
+    The pin keeps one image; its pinned state is the checked button. Removing a favorite uses the cross."""
+    return QIcon(str(ASSETS / "icons" / f"{'close' if kind == 'remove' else kind}.png"))
 
 
 def stylesheet(font: str) -> str:
