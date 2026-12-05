@@ -27,7 +27,7 @@ Artwork: all rights reserved
 The MIT License above covers the source code of CoralPick only. It does not
 cover the illustrations, mascots, logos and icons created for CoralPick and
 ReefKit, namely the files in src/coralpick/assets/branding/ (Cory),
-src/coralpick/assets/icons/ (ReefKit settings icon) and
+src/coralpick/assets/icons/ (ReefKit settings, pin and close icons) and
 src/coralpick/assets/backgrounds/ (sea floor background).
 
 All rights to these files are reserved by the author of CoralPick. Their
