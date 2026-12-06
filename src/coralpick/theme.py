@@ -38,7 +38,8 @@ def title_font() -> str:
 def glyph(kind: str) -> QIcon:
     """ReefKit's own pixel-art icons (assets/icons, see assets/ASSETS.md): settings, pin and close.
     The pin keeps one image; its pinned state is the checked button. Removing a favorite uses the cross."""
-    return QIcon(str(ASSETS / "icons" / f"{'close' if kind == 'remove' else kind}.png"))
+    path = ASSETS / "icons" / f"{'close' if kind == 'remove' else kind}.png"
+    return QIcon(str(path)) if path.is_file() else QIcon()
 
 
 def stylesheet(font: str) -> str:
@@ -72,6 +73,8 @@ def stylesheet(font: str) -> str:
     QToolButton:focus {{ border: 1px solid {CYAN}; }}
     QToolButton#remove {{ background: {TEXT}; border: 1px solid #001a2a; border-radius: 8px; padding: 0; }}
     QToolButton#remove:hover, QToolButton#remove:focus {{ background: {CYAN}; }}
+    QPushButton#paletteMenu {{ background: {ABYSS}; text-align: left; padding: 0 10px; min-height: 26px; }}
+    QPushButton#paletteMenu::menu-indicator {{ subcontrol-origin: padding; subcontrol-position: right center; right: 8px; }}
     QPushButton#slot {{ padding: 0; min-height: 0; border-radius: 7px; font-size: 16px; color: #8fb3cc; }}
     QLineEdit, QSpinBox, QKeySequenceEdit {{ background: {ABYSS}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 7px; min-height: 30px; selection-background-color: #087cac; }}
     QLineEdit:hover, QSpinBox:hover {{ border-color: #2f7396; }}

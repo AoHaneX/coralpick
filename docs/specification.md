@@ -4,7 +4,7 @@
   ailleurs (code, logiciel de dessin), sans capture d'écran ni outil lourd.
 - **Fonctions indispensables (V1) :** pipette par bouton ou raccourci global (défaut Ctrl + Alt + P) avec mire, HEX
   et loupe ; copie automatique `#RRGGBB` ; une couleur active synchronisée entre carré saturation/luminosité,
-  teinte, aplat, HEX et R, V, B ; « Copier HEX », « Copier RVB » (`rgb(R, G, B)`) ; dix favoris persistants ;
+  teinte, aplat, HEX et R, V, B ; « Copier HEX », « Copier RVB » (`rgb(R, G, B)`) ; dix favoris persistants, enregistrables en palettes nommées ;
   épingle au premier plan ; paramètres (raccourci, démarrage avec Windows, loupe, fermeture vers la zone de notification ou arrêt) ; zone de notification ;
   instance unique.
 - **Hors V1 :** contraste texte/fond, export de palettes, collections nommées, historique, variantes de teinte.
@@ -15,7 +15,7 @@
   le titre ; aplats et pastilles peints sans texture ni teinte.
 - **Windows / distribution :** PyInstaller (dossier) + Inno Setup pour l'utilisateur courant, convention de release
   ReefKit 1 : `CoralPick-vX.Y.Z-win64.zip`, `CoralPick-vX.Y.Z-setup.exe`, `SHA256SUMS.txt`.
-- **Données :** seules les préférences, la couleur active et les favoris sont enregistrés
+- **Données :** seules les préférences, la couleur active, les favoris et les palettes sont enregistrés
   (`%LOCALAPPDATA%\BlueShrimp\CoralPick\settings.json`) ; le démarrage automatique est une valeur `CoralPick` dans
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Aucun pixel enregistré, aucune lecture du presse-papiers,
   aucun appel réseau (la seule « connexion » est un tube nommé local entre deux lancements).

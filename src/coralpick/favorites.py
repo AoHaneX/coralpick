@@ -38,6 +38,11 @@ class Favorites:
         self.selected = index
         return color
 
+    def replace(self, colors: Iterable[str | None]) -> None:
+        """Show another palette's ten colors; no slot stays selected."""
+        self._slots = normalize_slots(list(colors))
+        self.selected = None
+
     def clear(self, index: int) -> None:
         """Empty this slot only; the active color is not touched."""
         self._slots[index] = None

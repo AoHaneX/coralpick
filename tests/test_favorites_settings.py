@@ -1,7 +1,10 @@
 import json
 
+import pytest
+
 from coralpick.favorites import SLOTS, Favorites, normalize_slots
 from coralpick.hotkey import DEFAULT_HOTKEY
+from coralpick.palettes import MAX_NAME, Palettes, clean_name, normalize_palettes
 from coralpick.settings import DEFAULT_COLOR, Settings, SettingsStore, data_directory
 
 
@@ -48,7 +51,17 @@ def test_settings_round_trip(tmp_path):
     store.save(settings)
     assert store.load() == settings
     data = json.loads(store.path.read_text(encoding="utf-8"))
-    assert set(data) == {"version", "color", "favorites", "hotkey", "magnifier", "pinned", "close_to_tray"}
+    assert set(data) == {
+        "version",
+        "color",
+        "favorites",
+        "hotkey",
+        "magnifier",
+        "pinned",
+        "close_to_tray",
+        "palettes",
+        "palette",
+    }
 
 
 def test_defaults_on_first_launch(tmp_path):
@@ -83,3 +96,30 @@ def test_unreadable_file_is_kept_aside(tmp_path):
 def test_data_directory_follows_localappdata(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert data_directory() == tmp_path / "BlueShrimp" / "CoralPick"
+
+
+def test_palettes_save_load_rename_delete():
+    shrimpy = ["#F2674A"] + [None] * 9
+    palettes = Palettes()
+    assert palettes.current is None and not palettes.unsaved([None] * 10) and palettes.unsaved(shrimpy)
+    palettes.save("Shrimpy", shrimpy)
+    palettes.save("abysse", ["#082D4D"] + [None] * 9)
+    assert palettes.names() == ["abysse", "Shrimpy"] and palettes.current == "abysse"
+    assert palettes.load("Shrimpy") == shrimpy and not palettes.unsaved(shrimpy)
+    assert palettes.unsaved(["#FFFFFF"] + [None] * 9)  # slots edited, palette untouched
+    with pytest.raises(ValueError):
+        palettes.rename("Shrimpy", "abysse")
+    palettes.rename("Shrimpy", "Shrimpy 2")
+    assert palettes.current == "Shrimpy 2" and "Shrimpy" not in palettes
+    palettes.delete("Shrimpy 2")
+    assert palettes.current is None and palettes.names() == ["abysse"]
+
+
+def test_palette_names_and_saved_palettes_are_cleaned():
+    assert clean_name("  Palette   shrimpy 	") == "Palette shrimpy" and len(clean_name("x" * 99)) == MAX_NAME
+    raw = {" Reef ": ["#00ff00", "bad"], "Reef": [], "": ["#000000"], "Vide": "x"}
+    assert normalize_palettes(raw) == {"Reef": ["#00FF00"] + [None] * 9, "Vide": [None] * 10}
+    assert normalize_palettes(["Reef"]) == {}
+    settings = Settings.from_data({"palettes": raw, "palette": ["Reef"]})
+    assert settings.palette is None and list(settings.palettes) == ["Reef", "Vide"]
+    assert Settings.from_data({"palettes": raw, "palette": "Reef"}).palette == "Reef"

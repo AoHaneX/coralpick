@@ -10,5 +10,7 @@ Première version de CoralPick, la pipette de couleurs de ReefKit.
   sans toucher au presse-papiers.
 - Sélecteur saturation/luminosité et teinte, champs HEX et R, V, B synchronisés, « Copier HEX » et « Copier RVB ».
 - Dix favoris persistants, utilisables au clavier (Suppr pour retirer).
+- Palettes nommées : la disquette enregistre les dix cases sous un nom, la liste « Palette » les recharge, les
+  renomme ou les supprime ; un « * » signale des cases modifiées et non enregistrées.
 - Fenêtre sur un fond marin en pixel art, voilé de bleu nuit pour la lisibilité.
 - Épingle au premier plan, zone de notification (ou arrêt à la fermeture, au choix), lancement au démarrage de Windows (désactivé par défaut).

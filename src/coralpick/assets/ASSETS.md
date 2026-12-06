@@ -18,6 +18,8 @@ L'icône `.ico` de l'exécutable et de l'installateur est générée au build de
 
 | Usage | Bouton | Nom accessible |
 | --- | --- | --- |
+| Enregistrer la palette (disquette) ; en attendant, icône système de Qt | en-tête des favoris | « Enregistrer la palette » |
 | Case de favori vide (« + ») | favoris | « Favori N vide : enregistrer la couleur active » (texte, pas d'image) |
 
-Pour la remplacer : déposer le PNG dans `icons/` (256 × 256, fond transparent) et le charger dans `window.py`.
+Pour les remplacer : déposer `icons/save.png` (256 × 256, fond transparent ; `theme.glyph("save")` le charge et
+l'icône système disparaît) ; pour le « + », charger le PNG dans `window.py`.
