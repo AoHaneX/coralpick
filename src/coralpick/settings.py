@@ -10,6 +10,7 @@ from pathlib import Path
 from .color import normalize_hex
 from .favorites import SLOTS, normalize_slots
 from .hotkey import DEFAULT_HOTKEY, HotkeyError, parse_hotkey
+from .palettes import normalize_palettes
 
 DEFAULT_COLOR = "#F2674A"  # Cory's coral
 
@@ -27,6 +28,8 @@ class Settings:
     magnifier: bool = True
     pinned: bool = False
     close_to_tray: bool = True  # False: the × and Alt+F4 quit CoralPick
+    palettes: dict[str, list[str | None]] = field(default_factory=dict)
+    palette: str | None = None  # the loaded palette, if any
 
     @classmethod
     def from_data(cls, data: object) -> Settings:
@@ -39,6 +42,7 @@ class Settings:
         except HotkeyError:
             hotkey = defaults.hotkey
         color = data.get("color")
+        palettes = normalize_palettes(data.get("palettes"))
         return cls(
             color=(normalize_hex(color) if isinstance(color, str) else None) or defaults.color,
             favorites=normalize_slots(data.get("favorites")),
@@ -48,6 +52,8 @@ class Settings:
             close_to_tray=data["close_to_tray"]
             if isinstance(data.get("close_to_tray"), bool)
             else defaults.close_to_tray,
+            palettes=palettes,
+            palette=data["palette"] if isinstance(data.get("palette"), str) and data["palette"] in palettes else None,
         )
 
 

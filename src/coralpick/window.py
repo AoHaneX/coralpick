@@ -6,6 +6,8 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
     QCloseEvent,
     QColor,
     QKeyEvent,
@@ -27,9 +29,11 @@ from PySide6.QtWidgets import (
     QKeySequenceEdit,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QSpinBox,
+    QStyle,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -236,6 +240,10 @@ class MainWindow(QWidget):
     hideRequested = Signal()  # Esc: back to the notification area
     closeRequested = Signal()  # × and Alt+F4: tray or quit, as set in the settings
     favoritesChanged = Signal()
+    paletteSaveRequested = Signal()
+    paletteLoadRequested = Signal(str)
+    paletteRenameRequested = Signal()
+    paletteDeleteRequested = Signal()
 
     def __init__(self, model: ColorModel, favorites: Favorites, title_font: str, pinned: bool) -> None:
         super().__init__(None, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
@@ -346,9 +354,31 @@ class MainWindow(QWidget):
 
         palette = QFrame()
         palette.setObjectName("palette")
-        slots = QHBoxLayout(palette)
-        slots.setContentsMargins(7, 6, 7, 6)
+        band = QVBoxLayout(palette)
+        band.setContentsMargins(7, 6, 7, 6)
+        band.setSpacing(6)
+        header = QHBoxLayout()
+        header.setSpacing(6)
+        palette_label = QLabel("Palette")
+        palette_label.setObjectName("field")
+        self.palette_menu = QMenu(self)
+        self.palette_button = QPushButton()
+        self.palette_button.setObjectName("paletteMenu")
+        self.palette_button.setMenu(self.palette_menu)
+        self.palette_menu.aboutToShow.connect(lambda: self.palette_menu.setMinimumWidth(self.palette_button.width()))
+        palette_label.setBuddy(self.palette_button)
+        self.save_palette = self._tool("save", "Enregistrer la palette")
+        if self.save_palette.icon().isNull():
+            # shortcut: system floppy until ReefKit has a save icon (assets/ASSETS.md), then drop this fallback.
+            self.save_palette.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogSaveButton))
+        self.save_palette.clicked.connect(self.paletteSaveRequested)
+        header.addWidget(palette_label)
+        header.addWidget(self.palette_button, 1)
+        header.addWidget(self.save_palette)
+        band.addLayout(header)
+        slots = QHBoxLayout()
         slots.setSpacing(0)
+        band.addLayout(slots)
         self.slots: list[FavoriteSlot] = []
         for index in range(SLOTS):
             slot = FavoriteSlot(index)
@@ -369,7 +399,7 @@ class MainWindow(QWidget):
 
         self.model.subscribe(lambda _model: self._sync())
         self._sync()
-        self._show_favorites()
+        self.show_favorites()
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, pinned)
         self.resize(self.sizeHint())
         self.pick_button.setFocus()
@@ -445,18 +475,43 @@ class MainWindow(QWidget):
         color = self.favorites.click(index, self.model.hex)
         if color is not None:
             self.model.set_hex(color)
-        self._show_favorites()
+        self.show_favorites()
         self.favoritesChanged.emit()
 
     def _slot_removed(self, index: int) -> None:
         self.favorites.clear(index)
-        self._show_favorites()
+        self.show_favorites()
         self.slots[index].setFocus()
         self.favoritesChanged.emit()
 
-    def _show_favorites(self) -> None:
+    def show_favorites(self) -> None:
         for slot in self.slots:
             slot.show_state(self.favorites[slot.index], self.favorites.selected == slot.index)
+
+    def show_palettes(self, names: list[str], current: str | None, unsaved: bool) -> None:
+        """The drop-down: saved palettes (the loaded one checked), then rename and delete for the loaded one."""
+        shown = current or "Non enregistrée"
+        self.palette_button.setText(f"{shown} *" if unsaved and current else shown)
+        state = " (modifiée, non enregistrée)" if unsaved and current else ""
+        self.palette_button.setAccessibleName(f"Palette : {shown}{state}")
+        self.palette_button.setToolTip(
+            "Modifications non enregistrées : cliquez la disquette" if state else "Palettes enregistrées"
+        )
+        menu = self.palette_menu
+        menu.clear()
+        group = QActionGroup(menu)
+        for name in names:
+            action = QAction(name, menu, checkable=True, checked=name == current)
+            action.triggered.connect(lambda _=False, n=name: self.paletteLoadRequested.emit(n))
+            group.addAction(action)
+            menu.addAction(action)
+        if not names:
+            menu.addAction("Aucune palette enregistrée").setEnabled(False)
+        menu.addSeparator()
+        for text, signal in (("Renommer…", self.paletteRenameRequested), ("Supprimer…", self.paletteDeleteRequested)):
+            action = menu.addAction(text)
+            action.setEnabled(current is not None)
+            action.triggered.connect(signal)
 
     # -- feedback
     def show_status(self, text: str, error: bool = False) -> None:

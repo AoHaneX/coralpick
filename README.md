@@ -15,6 +15,10 @@ fenêtre se masque, une mire avec loupe et code HEX suit le curseur, un clic val
   boutons et par la validation de la pipette.
 - Dix favoris persistants : « + » enregistre la couleur active, un clic sur une case pleine la charge et affiche sa
   croix. Au clavier : Tab, Espace ou Entrée, puis **Suppr** pour vider la case sélectionnée.
+- Palettes nommées, au-dessus des favoris : la **disquette** enregistre les dix cases sous un nom (un nom déjà pris
+  remplace sa palette après confirmation) ; la liste **Palette** recharge une palette, la renomme ou la supprime
+  (les couleurs affichées restent). Modifier les cases ne change pas la palette enregistrée : son nom prend un
+  « * » jusqu'au prochain clic sur la disquette, et recharger une palette demande confirmation.
 - Épingle de la barre de titre pour garder la fenêtre au premier plan (désactivée au premier lancement).
 - Par défaut, le × et Alt + F4 masquent la fenêtre (Échap aussi) : CoralPick reste dans la zone de notification (**Ouvrir CoralPick**,
   **Quitter**), comme ReefKit et Claminder. **Quitter** arrête le processus et libère le raccourci. Un second
@@ -31,7 +35,7 @@ fenêtre se masque, une mire avec loupe et code HEX suit le curseur, un clic val
 
 ### Données
 
-Seuls les préférences, la couleur active et les favoris sont enregistrés, dans
+Seuls les préférences, la couleur active, les favoris et les palettes sont enregistrés, dans
 `%LOCALAPPDATA%\BlueShrimp\CoralPick\settings.json` (un fichier illisible est mis de côté en
 `settings.invalid.json` et les valeurs par défaut sont reprises). Les pixels restent en mémoire pendant la pipette,
 qui ne capture l'écran qu'entre son ouverture et sa fermeture. Pas de télémétrie, pas de lecture du presse-papiers,

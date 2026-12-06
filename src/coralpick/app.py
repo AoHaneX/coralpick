@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QAbstractNativeEventFilter, QByteArray, QObject, QTimer
 from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtNetwork import QLocalServer
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import theme, winapi
 from .autostart import Autostart, RunKey, current_command
@@ -13,6 +13,7 @@ from .color import ColorModel, parse_hex, to_rgb_text
 from .favorites import Favorites
 from .hotkey import HotkeyError, HotkeyManager, Registrar, display_hotkey
 from .overlay import Pipette
+from .palettes import MAX_NAME, Palettes, clean_name
 from .session import ClipboardError, Outcome, PickerSession
 from .settings import Settings, SettingsStore
 from .window import MainWindow, SettingsDialog
@@ -56,6 +57,7 @@ class CoralPickApp(QObject):
         self.autostart = Autostart(run_key, current_command())
         self.model = ColorModel(parse_hex(self.settings.color) or (0, 0, 0))
         self.favorites = Favorites(self.settings.favorites)
+        self.palettes = Palettes(self.settings.palettes, self.settings.palette)
         self.window = MainWindow(self.model, self.favorites, theme.title_font(), self.settings.pinned)
         self.window.set_capture_exclusion(lambda on: winapi.exclude_from_capture(int(self.window.winId()), on))
         self.clipboard = QtClipboard()
@@ -73,7 +75,12 @@ class CoralPickApp(QObject):
         self.window.copyRequested.connect(self.copy)
         self.window.settingsRequested.connect(self.open_settings)
         self.window.pinToggled.connect(self._pinned)
-        self.window.favoritesChanged.connect(self.save)
+        self.window.favoritesChanged.connect(self._favorites_changed)
+        self.window.paletteSaveRequested.connect(self.save_palette)
+        self.window.paletteLoadRequested.connect(self.load_palette)
+        self.window.paletteRenameRequested.connect(self.rename_palette)
+        self.window.paletteDeleteRequested.connect(self.delete_palette)
+        self._show_palettes()
         self.window.hideRequested.connect(self.hide_window)
         self.window.closeRequested.connect(self.close_window)
         qapp.aboutToQuit.connect(self.shutdown)
@@ -166,6 +173,76 @@ class CoralPickApp(QObject):
         else:
             self.qapp.quit()
 
+    # -- palettes: the floppy saves the ten slots under a name; nothing else changes a saved palette
+    def save_palette(self) -> None:
+        name = self._ask_name("Enregistrer la palette", self.palettes.current or "")
+        if not name:
+            return
+        if name in self.palettes and name != self.palettes.current:
+            if not self._confirm(f"Une palette « {name} » existe déjà. La remplacer par les couleurs affichées ?"):
+                return
+        self.palettes.save(name, self.favorites.slots)
+        self._palettes_changed(f"Palette « {name} » sauvegardée")
+
+    def load_palette(self, name: str) -> None:
+        if name == self.palettes.current and not self.palettes.unsaved(self.favorites.slots):
+            return
+        if self.palettes.unsaved(self.favorites.slots) and not self._confirm(
+            f"Les couleurs affichées ne sont pas enregistrées. Charger « {name} » à leur place ?"
+        ):
+            self._show_palettes()  # put the check mark back on the loaded palette
+            return
+        self.favorites.replace(self.palettes.load(name))
+        self.window.show_favorites()
+        self._palettes_changed(f"Palette « {name} » chargée")
+
+    def rename_palette(self) -> None:
+        old = self.palettes.current
+        if old is None:
+            return
+        new = self._ask_name("Renommer la palette", old)
+        if not new or new == old:
+            return
+        try:
+            self.palettes.rename(old, new)
+        except ValueError:
+            self.window.show_status(f"Une palette s'appelle déjà « {new} ».", error=True)
+            return
+        self._palettes_changed(f"Palette renommée en « {new} »")
+
+    def delete_palette(self) -> None:
+        name = self.palettes.current
+        if name is None or not self._confirm(
+            f"Supprimer la palette « {name} » ? Les couleurs affichées restent en place."
+        ):
+            return
+        self.palettes.delete(name)
+        self._palettes_changed(f"Palette « {name} » supprimée")
+
+    def _palettes_changed(self, message: str) -> None:
+        self._show_palettes()
+        self.save()
+        self.window.show_status(message)
+
+    def _favorites_changed(self) -> None:
+        self._show_palettes()
+        self.save()
+
+    def _show_palettes(self) -> None:
+        self.window.show_palettes(
+            self.palettes.names(), self.palettes.current, self.palettes.unsaved(self.favorites.slots)
+        )
+
+    def _ask_name(self, title: str, text: str) -> str:
+        name, ok = QInputDialog.getText(
+            self.window, title, f"Nom de la palette ({MAX_NAME} caractères au plus) :", text=text
+        )
+        return clean_name(name) if ok else ""
+
+    def _confirm(self, question: str) -> bool:
+        answer = QMessageBox.question(self.window, "CoralPick", question, defaultButton=QMessageBox.StandardButton.No)
+        return answer == QMessageBox.StandardButton.Yes
+
     def open_settings(self) -> None:
         dialog = SettingsDialog(
             self.window,
@@ -232,6 +309,8 @@ class CoralPickApp(QObject):
     def save(self) -> None:
         self.settings.color = self.model.hex
         self.settings.favorites = self.favorites.slots
+        self.settings.palettes = self.palettes.as_dict()
+        self.settings.palette = self.palettes.current
         try:
             self.store.save(self.settings)
         except OSError as error:

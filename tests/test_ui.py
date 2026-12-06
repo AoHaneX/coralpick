@@ -229,3 +229,37 @@ def test_sea_floor_background_covers_the_window(window):
     assert not window._background.isNull()
     middle = image.pixelColor(image.width() // 2, image.height() - 4)
     assert middle.alpha() == 255 and middle.name() != "#00192d"  # painted, not the plain fallback
+
+
+def test_palettes_from_the_floppy_to_the_menu(qapp, tmp_path, registrar, run_key, monkeypatch):
+    app = make_app(qapp, tmp_path, registrar, run_key, color="#F2674A")
+    names, answers = iter(["Shrimpy", "Reef", "Shrimpy", "Reef", "Abysse"]), iter([False, True, True])
+    monkeypatch.setattr(app, "_ask_name", lambda title, text: next(names))
+    monkeypatch.setattr(app, "_confirm", lambda question: next(answers))
+    button = app.window.palette_button
+    assert button.text() == "Non enregistrée"
+    app.window.slots[0].click()
+    app.window.save_palette.click()  # "Shrimpy"
+    assert button.text() == "Shrimpy" and app.window.status.text() == "Palette « Shrimpy » sauvegardée"
+    app.model.set_hex("#123456")
+    app.window.slots[1].click()
+    assert button.text() == "Shrimpy *" and "non enregistrée" in button.accessibleName()
+    app.window.save_palette.click()  # "Reef": a new palette with both colors
+    assert app.palettes.current == "Reef" and button.text() == "Reef"
+    app.window.save_palette.click()  # "Shrimpy" exists: replacing it is refused (False)
+    assert app.palettes.current == "Reef"
+    app.window.slots[1].click()
+    app.window.slots[1].remove.click()  # unsaved change, then load Shrimpy after confirming (True)
+    load = next(a for a in app.window.palette_menu.actions() if a.text() == "Shrimpy")
+    load.trigger()
+    assert app.favorites.slots == ["#F2674A"] + [None] * 9 and button.text() == "Shrimpy"
+    app.rename_palette()  # "Reef" is taken
+    assert app.palettes.current == "Shrimpy" and "déjà" in app.window.status.text()
+    app.rename_palette()  # "Abysse"
+    stored = SettingsStore(tmp_path / "settings.json").load()
+    assert stored.palette == "Abysse" and set(stored.palettes) == {"Abysse", "Reef"}
+    app.delete_palette()  # confirmed (True)
+    assert app.palettes.names() == ["Reef"] and button.text() == "Non enregistrée"
+    assert app.favorites.slots[0] == "#F2674A"  # deleting a palette keeps the colors on screen
+    app.shutdown()
+    app.window.close()
