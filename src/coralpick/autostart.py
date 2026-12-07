@@ -66,6 +66,15 @@ class Autostart:
     def is_enabled(self) -> bool:
         return self._run_key.get(VALUE_NAME) is not None
 
+    def refresh(self) -> None:
+        """Point an existing entry at the running executable (moved portable folder, new install path)."""
+        current = self._run_key.get(VALUE_NAME)
+        if current is not None and current != self._command:
+            try:
+                self._run_key.set(VALUE_NAME, self._command)
+            except OSError:
+                pass  # the setting keeps working; the user can toggle it again
+
     def set_enabled(self, enabled: bool) -> None:
         if enabled:
             self._run_key.set(VALUE_NAME, self._command)

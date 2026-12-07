@@ -55,6 +55,7 @@ class CoralPickApp(QObject):
         self.qapp, self.store, self.registrar = qapp, store, registrar
         self.settings: Settings = store.load()
         self.autostart = Autostart(run_key, current_command())
+        self.autostart.refresh()
         self.model = ColorModel(parse_hex(self.settings.color) or (0, 0, 0))
         self.favorites = Favorites(self.settings.favorites)
         self.palettes = Palettes(self.settings.palettes, self.settings.palette)
