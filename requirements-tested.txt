@@ -1,0 +1,11 @@
+# Direct versions validated on Windows 11 with Python 3.13.15 on 2026-12-07.
+# Used as constraints: python -m pip install -e ".[dev]" -c requirements-tested.txt
+# scripts\build_windows.ps1 also installs the build extra with them, so a release uses exactly these versions.
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1
+pytest==9.2.0
+ruff==0.17.6
+mypy==2.4.1
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+Pillow==13.0.0

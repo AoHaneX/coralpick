@@ -52,7 +52,7 @@ sys.exit(1 if missing else 0)
     $missing = & $Python -c $probe
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Installing build dependencies (missing: $missing)"
-        & $Python -m pip install -e ".[build]"
+        & $Python -m pip install -e ".[build]" -c requirements-tested.txt
         if ($LASTEXITCODE -ne 0) { throw 'Could not install the build dependencies.' }
         $missing = & $Python -c $probe
         if ($LASTEXITCODE -ne 0) { throw "Build dependencies still missing: $missing" }
@@ -132,6 +132,11 @@ try {
 
     & $Python -m PyInstaller --noconfirm --clean --log-level WARN --distpath $dist --workpath $work packaging\coralpick.spec
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed.' }
+    # Licence of the code, third-party notices and the full texts of the bundled components (LGPL for Qt...).
+    Copy-Item LICENSE (Join-Path $bundle 'LICENSE.txt')
+    Copy-Item THIRD_PARTY_NOTICES.md (Join-Path $bundle 'THIRD_PARTY_NOTICES.md')
+    & $Python packaging\collect_licenses.py (Join-Path $bundle 'licenses')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not collect the licence texts.' }
 
     New-Item -ItemType Directory -Force $release | Out-Null
     # SHA256SUMS.txt must never describe a stale installer: start from no deliverable of this version.
