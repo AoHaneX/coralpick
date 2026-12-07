@@ -362,3 +362,20 @@ def test_three_tabs_keep_the_window_size(window):
         sizes.add((window.width(), window.height()))
     assert [window.tabs.tabText(i) for i in range(3)] == ["Palette", "Historique", "Harmonies"]
     assert len(sizes) == 1 and window.width() == 440
+
+
+def test_long_texts_never_widen_the_window(qapp):
+    qapp.setStyleSheet(theme.stylesheet(theme.title_font()))  # as in the application: styled before the window exists
+    window = MainWindow(ColorModel((10, 20, 30)), Favorites(), theme.title_font(), False)
+    try:
+        window.show()
+        qapp.processEvents()
+        window.show_status("Ctrl + Alt + P est déjà utilisé par Windows ou une autre application. " * 2, True)
+        name = "M" * 40
+        window.show_palettes([name], name, True)
+        qapp.processEvents()
+        assert window.width() == 440
+    finally:
+        window.close()
+        window.deleteLater()
+        qapp.setStyleSheet("")

@@ -74,14 +74,17 @@ class SettingsStore:
 
     def load(self) -> Settings:
         try:
-            raw = self.path.read_text(encoding="utf-8")
+            return Settings.from_data(json.loads(self.path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             return Settings()
-        try:
-            return Settings.from_data(json.loads(raw))
-        except ValueError:
+        except ValueError:  # invalid JSON or bytes that are not UTF-8
             # Keep the unreadable file aside rather than overwriting it, then start from the defaults.
-            self.path.replace(self.path.with_suffix(".invalid.json"))
+            try:
+                self.path.replace(self.path.with_suffix(".invalid.json"))
+            except OSError:
+                pass
+            return Settings()
+        except OSError:  # locked or unreadable right now: start from the defaults, leave the file alone
             return Settings()
 
     def save(self, settings: Settings) -> None:

@@ -97,6 +97,25 @@ def test_unreadable_file_is_kept_aside(tmp_path):
         assert SettingsStore(path).load() == Settings()
 
 
+def test_non_utf8_file_is_kept_aside(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_bytes(b"\xff\xfe\x00{{")
+    assert SettingsStore(path).load() == Settings()
+    assert (tmp_path / "settings.invalid.json").read_bytes() == b"\xff\xfe\x00{{"
+
+
+def test_locked_file_starts_from_defaults_and_is_left_alone(tmp_path, monkeypatch):
+    path = tmp_path / "settings.json"
+    path.write_text('{"color": "#112233"}', encoding="utf-8")
+
+    def locked(*_args, **_kwargs):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(type(path), "read_text", locked)
+    assert SettingsStore(path).load() == Settings()
+    assert path.exists() and not (tmp_path / "settings.invalid.json").exists()
+
+
 def test_data_directory_follows_localappdata(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert data_directory() == tmp_path / "BlueShrimp" / "CoralPick"

@@ -93,6 +93,15 @@ def test_autostart_enable_then_disable_removes_the_entry(run_key):
     entry.set_enabled(False)  # already removed
 
 
+def test_refresh_repoints_a_stale_entry_and_never_creates_one(run_key):
+    entry = Autostart(run_key, '"D:\\New\\CoralPick.exe" --background')
+    entry.refresh()
+    assert run_key.values == {}  # autostart off: nothing written
+    run_key.values[VALUE_NAME] = '"C:\\Old\\CoralPick.exe" --background'
+    entry.refresh()
+    assert run_key.values[VALUE_NAME] == '"D:\\New\\CoralPick.exe" --background'
+
+
 def test_tests_cannot_reach_the_real_run_key():
     with pytest.raises(AssertionError):
         autostart.WindowsRunKey().get(VALUE_NAME)
