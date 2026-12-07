@@ -61,6 +61,10 @@ def test_settings_round_trip(tmp_path):
         "close_to_tray",
         "palettes",
         "palette",
+        "history",
+        "history_enabled",
+        "auto_copy",
+        "copy_format",
     }
 
 

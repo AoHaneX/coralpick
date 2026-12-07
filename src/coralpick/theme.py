@@ -54,7 +54,16 @@ def stylesheet(font: str) -> str:
     QLabel#status {{ color: #21dafa; font-weight: 600; padding-left: 2px; }}
     QLabel#status[error="true"] {{ color: #ffb3bd; }}
     QLabel#error {{ color: #ffb3bd; }}
-    QFrame#palette {{ background: rgba(4, 24, 42, 175); border: 1px solid rgba(31, 84, 112, 190); border-radius: 10px; }}
+    QTabWidget#tabs::pane {{ background: rgba(4, 24, 42, 185); border: 1px solid rgba(31, 84, 112, 190); border-radius: 10px; border-top-left-radius: 0; top: -1px; }}
+    QTabWidget#tabs::tab-bar {{ left: 0; }}
+    QWidget#tabPage {{ background: transparent; }}
+    QTabBar::tab {{ width: 92px; padding: 4px 0; margin-right: 3px; color: #9fbfd4; font-size: 13px; background: rgba(8, 45, 77, 170); border: 1px solid rgba(31, 84, 112, 190); border-bottom: none; border-top-left-radius: 7px; border-top-right-radius: 7px; }}
+    QTabBar::tab:hover {{ color: {TEXT}; background: rgba(18, 58, 80, 210); }}
+    QTabBar::tab:selected {{ color: {TEXT}; font-weight: 600; background: rgba(4, 24, 42, 185); border-color: rgba(31, 84, 112, 190); }}
+    QTabBar::tab:focus {{ border-color: {CYAN}; }}
+    QPushButton#link {{ background: transparent; border: 1px solid transparent; color: #9fbfd4; padding: 0 6px; min-height: 24px; font-size: 13px; }}
+    QPushButton#link:hover {{ color: {TEXT}; text-decoration: underline; }}
+    QPushButton#link:focus {{ border: 1px solid {CYAN}; }}
     QPushButton {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 12px; min-height: 32px; }}
     QPushButton:hover {{ background: #184a66; border-color: #2f7396; }}
     QPushButton:pressed {{ background: #0d3045; }}
@@ -71,17 +80,20 @@ def stylesheet(font: str) -> str:
     QToolButton:hover {{ background: rgba(18, 58, 80, 210); border-color: {LINE}; }}
     QToolButton:checked {{ background: #0b3e5e; border-color: #2aa6de; }}
     QToolButton:focus {{ border: 1px solid {CYAN}; }}
-    QToolButton#remove {{ background: {TEXT}; border: 1px solid #001a2a; border-radius: 8px; padding: 0; }}
-    QToolButton#remove:hover, QToolButton#remove:focus {{ background: {CYAN}; }}
-    QPushButton#paletteMenu {{ background: {ABYSS}; text-align: left; padding: 0 10px; min-height: 26px; }}
+    QToolButton#remove {{ background: rgba(8, 45, 77, 235); border: 1px solid rgba(224, 242, 252, 150); border-radius: 7px; padding: 0; }}
+    QToolButton#remove:hover, QToolButton#remove:focus {{ background: #0e3a5c; border-color: {CYAN}; }}
+    QPushButton#paletteMenu {{ background: {ABYSS}; text-align: left; padding-left: 10px; padding-right: 10px; min-height: 26px; }}
     QPushButton#paletteMenu::menu-indicator {{ subcontrol-origin: padding; subcontrol-position: right center; right: 8px; }}
     QPushButton#slot {{ padding: 0; min-height: 0; border-radius: 7px; font-size: 16px; color: #8fb3cc; }}
     QLineEdit, QSpinBox, QKeySequenceEdit {{ background: {ABYSS}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 7px; min-height: 30px; selection-background-color: #087cac; }}
     QLineEdit:hover, QSpinBox:hover {{ border-color: #2f7396; }}
     QSpinBox::up-button, QSpinBox::down-button {{ width: 0; }}
     QCheckBox {{ spacing: 8px; border: 1px solid transparent; border-radius: 5px; padding: 2px; }}
-    QMenu {{ background: #09243d; border: 1px solid {LINE}; }}
-    QMenu::item {{ padding: 6px 18px; }}
-    QMenu::item:selected {{ background: #126184; }}
+    QMenu {{ background: {ABYSS}; border: 1px solid {LINE}; padding: 4px; }}
+    QMenu::item {{ padding: 6px 18px 6px 28px; border-radius: 6px; }}
+    QMenu::item:selected {{ background: #0e4a6e; color: {TEXT}; }}
+    QMenu::item:disabled {{ color: #6f8aa3; }}
+    QMenu::separator {{ height: 1px; background: {LINE}; margin: 4px 8px; }}
+    QMenu::indicator {{ width: 12px; height: 12px; left: 9px; }}
     QToolTip {{ background: #08253d; color: #d8eeff; border: 1px solid #2d718b; }}
     """

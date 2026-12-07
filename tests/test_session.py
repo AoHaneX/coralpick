@@ -55,8 +55,8 @@ class Recorder:
             raise ClipboardError(text)
         self.clipboard = text
 
-    def session(self):
-        return PickerSession(self, self, self, self, self.outcomes.append)
+    def session(self, copy_format="hex"):
+        return PickerSession(self, self, self, self, self.outcomes.append, lambda: copy_format)
 
 
 def test_open_hides_the_window_and_takes_the_inputs():
@@ -146,3 +146,25 @@ def test_every_ending_releases_the_inputs_exactly_once(ending):
     session.cancel()
     session.fail("again")
     assert r.log.count(("close",)) == 1 and len(r.outcomes) == 1
+
+
+def test_automatic_copy_in_rgb_or_not_at_all():
+    r = Recorder()
+    session = r.session("rgb")
+    session.start()
+    session.click(0x12, 0xAB)
+    assert r.outcomes[-1] == Outcome("picked", "#12ABFF", True, "RVB copié") and r.clipboard == "rgb(18, 171, 255)"
+    r = Recorder()
+    session = r.session(None)
+    session.start()
+    session.click(0x12, 0xAB)
+    assert r.outcomes[-1] == Outcome("picked", "#12ABFF", False, "Couleur prélevée : #12ABFF")
+    assert r.clipboard == "user text" and not any(entry[0] == "copy" for entry in r.log)
+
+
+def test_rgb_copy_failure_points_to_the_rgb_button():
+    r = Recorder(clipboard_error=True)
+    session = r.session("rgb")
+    session.start()
+    session.click(1, 2)
+    assert r.outcomes[-1].error and "Copier RVB" in r.outcomes[-1].message

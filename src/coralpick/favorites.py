@@ -16,6 +16,21 @@ def normalize_slots(raw: object) -> list[str | None]:
     return slots + [None] * (SLOTS - len(slots))
 
 
+def normalize_history(raw: object) -> list[str]:
+    """Saved history: valid colors only, without duplicates, at most SLOTS."""
+    history: list[str] = []
+    for item in raw if isinstance(raw, list) else []:
+        color = normalize_hex(item) if isinstance(item, str) else None
+        if color and color not in history:
+            history.append(color)
+    return history[:SLOTS]
+
+
+def remember(history: list[str], color: str) -> list[str]:
+    """Newest first: a color already there moves to the front, the oldest one beyond SLOTS is dropped."""
+    return [color, *(item for item in history if item != color)][:SLOTS]
+
+
 class Favorites:
     def __init__(self, colors: Iterable[str | None] | None = None) -> None:
         self._slots = normalize_slots(list(colors) if colors is not None else [])

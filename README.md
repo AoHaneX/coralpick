@@ -4,18 +4,28 @@ Pipette de couleurs à l'écran pour Windows 11 x64, de la suite ReefKit. Mascot
 
 Lancez la pipette avec **Prélever à l'écran** ou **Ctrl + Alt + P** depuis n'importe quelle application : la
 fenêtre se masque, une mire avec loupe et code HEX suit le curseur, un clic valide le pixel et copie son code
-`#RRGGBB`. Le clic n'atteint pas l'application du dessous. **Échap** annule sans toucher au presse-papiers.
+`#RRGGBB` (ou `rgb(R, V, B)`, au choix dans les paramètres). Le clic n'atteint pas l'application du dessous. **Échap** annule sans toucher au presse-papiers.
 
 ## Fonctions
 
 - Une seule couleur active, synchronisée entre le carré saturation/luminosité, la barre de teinte, l'aplat, le champ
   HEX (six chiffres avec ou sans `#`) et les champs R, V, B (0 à 255). Une saisie incomplète laisse l'aperçu sur la
   dernière valeur valide.
-- **Copier HEX** (`#1BC5EB`) et **Copier RVB** (`rgb(27, 197, 235)`) ; le presse-papiers n'est modifié que par ces
-  boutons et par la validation de la pipette.
-- Dix favoris persistants : « + » enregistre la couleur active, un clic sur une case pleine la charge et affiche sa
-  croix. Au clavier : Tab, Espace ou Entrée, puis **Suppr** pour vider la case sélectionnée.
-- Palettes nommées, au-dessus des favoris : la **disquette** enregistre les dix cases sous un nom (un nom déjà pris
+- **Copier HEX** (`#1BC5EB`) et **Copier RVB** (`rgb(27, 197, 235)`) : le bouton affiche « HEX copié » ou
+  « RVB copié » un instant. Le presse-papiers n'est modifié que par ces boutons et par la validation de la pipette
+  (si la copie automatique est active) ; choisir une couleur dans une case ne copie jamais rien.
+- Trois onglets de même taille sous le sélecteur, de dix cases chacun :
+  - **Palette** : dix favoris persistants. « + » enregistre la couleur active, un clic sur une case pleine la
+    charge et affiche sa croix. Au clavier : Tab, Espace ou Entrée, puis **Suppr** pour vider la case.
+  - **Historique** : les dix dernières couleurs prélevées à la pipette, la plus récente d'abord (une couleur déjà
+    présente remonte en tête). Un clic la sélectionne sans créer d'entrée ; **Vider** efface l'historique.
+  - **Harmonies** de la couleur active, recalculées à chaque changement : complémentaire, deux analogues (±30°),
+    deux triadiques (±120°), deux complémentaires divisées (±150°) à luminosité et saturation constantes, puis
+    trois variations monochromes (plus foncée, plus claire, désaturée). Un gris (sans teinte) donne sa
+    luminosité inversée et une échelle de gris. Les doublons, même approchés, sont retirés. Le survol donne le
+    HEX et le type d'harmonie ; un clic sélectionne la couleur et garde la série affichée pour comparer, puis
+    « Copier » ou « + » de l'onglet Palette s'en servent. Rien n'est enregistré automatiquement.
+- Palettes nommées, en tête de l'onglet Palette : la **disquette** enregistre les dix cases sous un nom (un nom déjà pris
   remplace sa palette après confirmation) ; la liste **Palette** recharge une palette, la renomme ou la supprime
   (les couleurs affichées restent). Modifier les cases ne change pas la palette enregistrée : son nom prend un
   « * » jusqu'au prochain clic sur la disquette, et recharger une palette demande confirmation.
@@ -31,11 +41,13 @@ fenêtre se masque, une mire avec loupe et code HEX suit le curseur, un clic val
 | Raccourci de la pipette | Ctrl + Alt + P | Doit contenir Ctrl, Alt ou Win. Enregistré par `RegisterHotKey` ; s'il est déjà pris, l'erreur s'affiche et l'ancien est conservé. **Réinitialiser** revient au défaut. Un appui maintenu n'ouvre qu'une pipette. |
 | Lancer au démarrage de Windows | décoché | Valeur `CoralPick` dans `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, chemin cité, option `--background` : démarrage dans la zone de notification. Décocher retire la valeur. |
 | Afficher la loupe | coché | Sans loupe, la mire n'affiche que le HEX et son aplat. |
+| Enregistrer l'historique des prélèvements | coché | Décoché, les prélèvements ne s'ajoutent plus à l'onglet Historique (les couleurs déjà présentes restent jusqu'à **Vider**). |
+| Copier automatiquement après prélèvement | coché, HEX | Chaque pixel validé à la pipette, par le bouton ou le raccourci global, est copié en HEX ou en RVB. Décoché, le prélèvement change seulement la couleur active. |
 | Garder dans la zone de notification à la fermeture | coché | Décoché, le × et Alt + F4 quittent CoralPick (comme **Quitter**). Échap masque toujours la fenêtre. Sans zone de notification, la fermeture quitte toujours. |
 
 ### Données
 
-Seuls les préférences, la couleur active, les favoris et les palettes sont enregistrés, dans
+Seuls les préférences, la couleur active, les favoris, les palettes et l'historique (dix codes HEX) sont enregistrés, dans
 `%LOCALAPPDATA%\BlueShrimp\CoralPick\settings.json` (un fichier illisible est mis de côté en
 `settings.invalid.json` et les valeurs par défaut sont reprises). Les pixels restent en mémoire pendant la pipette,
 qui ne capture l'écran qu'entre son ouverture et sa fermeture. Pas de télémétrie, pas de lecture du presse-papiers,
@@ -123,7 +135,7 @@ contenus protégés, compte Windows standard. Limites attendues :
 
 ## Structure
 
-- `src/coralpick/` : `color.py`, `favorites.py`, `settings.py`, `hotkey.py`, `autostart.py`, `geometry.py`,
+- `src/coralpick/` : `color.py`, `favorites.py`, `palettes.py`, `harmonies.py`, `settings.py`, `hotkey.py`, `autostart.py`, `geometry.py`,
   `session.py` (logique sans Windows) ; `winapi.py` (Win32 par ctypes) ; `window.py`, `overlay.py`, `app.py`,
   `theme.py` (interface) ; `assets/` (Cory, icônes ReefKit, fond marin, Chakra Petch).
 - `tests/` : pytest, doubles pour le registre, les raccourcis et le presse-papiers.

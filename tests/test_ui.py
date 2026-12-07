@@ -152,7 +152,7 @@ def test_pick_outcomes_update_color_and_feedback(qapp, tmp_path, registrar, run_
     app.picked(Outcome("picked", "#12AB34", True, "HEX copié"))
     assert app.model.hex == "#12AB34" and app.window.status.text() == "HEX copié"
     assert SettingsStore(tmp_path / "settings.json").load().color == "#12AB34"
-    app.picked(Outcome("picked", "#FFFFFF", False, "Copie impossible"))
+    app.picked(Outcome("picked", "#FFFFFF", False, "Copie impossible", error=True))
     assert app.window.status.property("error") is True
     app.picked(Outcome("cancelled"))
     assert app.model.hex == "#FFFFFF"
@@ -187,7 +187,7 @@ def test_settings_survive_a_restart(qapp, tmp_path, registrar, run_key):
     app = make_app(qapp, tmp_path, registrar, run_key)
     app.window.slots[9].click()
     app.window.pin.setChecked(True)
-    app._magnifier(False)
+    app.set_option("magnifier", False)
     app.model.set_hex("#334455")
     app.shutdown()
     app.window.close()
@@ -214,7 +214,7 @@ def test_close_setting_hides_or_quits(qapp, tmp_path, registrar, run_key, monkey
     quits = []
     monkeypatch.setattr(app.qapp, "quit", lambda: quits.append(True))
     assert app.settings.close_to_tray  # default: like ReefKit and Claminder
-    app._close_to_tray(to_tray)
+    app.set_option("close_to_tray", to_tray)
     assert SettingsStore(tmp_path / "settings.json").load().close_to_tray is to_tray
     app.window.show()
     app.window.close()
@@ -263,3 +263,102 @@ def test_palettes_from_the_floppy_to_the_menu(qapp, tmp_path, registrar, run_key
     assert app.favorites.slots[0] == "#F2674A"  # deleting a palette keeps the colors on screen
     app.shutdown()
     app.window.close()
+
+
+class FakeClipboard:
+    def __init__(self):
+        self.texts = []
+
+    def set_text(self, text):
+        self.texts.append(text)
+
+
+def test_picks_fill_the_history_but_selections_do_not(qapp, tmp_path, registrar, run_key):
+    app = make_app(qapp, tmp_path, registrar, run_key)
+    for color in ("#111111", "#222222", "#111111"):
+        app.picked(Outcome("picked", color, True, "HEX copié"))
+    assert app.settings.history == ["#111111", "#222222"]
+    cells = app.window.history_slots
+    assert cells[0].color == "#111111" and cells[0].toolTip() == "#111111" and not cells[2].isEnabled()
+    cells[1].click()  # selecting from the history: active color, no new entry
+    assert app.model.hex == "#222222" and app.settings.history == ["#111111", "#222222"]
+    assert SettingsStore(tmp_path / "settings.json").load().history == ["#111111", "#222222"]
+    app.set_option("history_enabled", False)
+    app.picked(Outcome("picked", "#333333", True, "HEX copié"))
+    assert app.settings.history == ["#111111", "#222222"] and "désactivé" in app.window.history_label.text()
+    app.clear_history()
+    assert app.settings.history == [] and not cells[0].isEnabled()
+    app.shutdown()
+    app.window.close()
+
+
+def test_harmonies_follow_the_color_and_selecting_one_keeps_the_set(qapp, tmp_path, registrar, run_key):
+    app = make_app(qapp, tmp_path, registrar, run_key, color="#FF0000")
+    app.window.tabs.setCurrentIndex(2)
+    cells = app.window.harmony_slots
+    assert cells[0].color == "#00FFFF" and cells[0].toolTip() == "#00FFFF — Complémentaire"
+    cells[3].click()  # triadic blue becomes the active color; the red set stays for comparison
+    assert app.model.hex == "#0000FF" and cells[0].color == "#00FFFF"
+    assert app.window.harmony_label.text() == "Harmonies de #FF0000"
+    assert app.settings.history == [] and app.favorites.slots == [None] * 10  # nothing stored by itself
+    app.model.set_hex("#00FF00")  # any other change recomputes
+    assert cells[0].color == "#FF00FF" and app.window.harmony_label.text() == "Harmonies de #00FF00"
+    app.window.slots[0].click()  # then into the palette with the existing "+"
+    assert app.favorites[0] == "#00FF00"
+    app.shutdown()
+    app.window.close()
+
+
+@pytest.mark.parametrize(
+    ("auto", "fmt", "expected"), [(True, "hex", "hex"), (True, "rgb", "rgb"), (False, "rgb", None)]
+)
+def test_auto_copy_preference_reaches_the_pipette(qapp, tmp_path, registrar, run_key, auto, fmt, expected):
+    app = make_app(qapp, tmp_path, registrar, run_key)
+    app.set_auto_copy(auto, fmt)
+    assert app._auto_copy_format() == expected
+    loaded = SettingsStore(tmp_path / "settings.json").load()
+    assert (loaded.auto_copy, loaded.copy_format) == (auto, fmt)
+    app.shutdown()
+    app.window.close()
+
+
+def test_manual_changes_and_selections_never_copy(qapp, tmp_path, registrar, run_key):
+    app = make_app(qapp, tmp_path, registrar, run_key, history=["#123456"])
+    app.clipboard = clipboard = FakeClipboard()
+    app.set_auto_copy(True, "rgb")
+    app.model.set_hex("#ABCDEF")
+    app.window.hex.setText("#00FF00")
+    app.window.slots[0].click()  # store
+    app.window.slots[0].click()  # load
+    app.window.history_slots[0].click()
+    app.window.tabs.setCurrentIndex(2)
+    app.window.harmony_slots[0].click()
+    assert clipboard.texts == []
+    app.picked(Outcome("picked", "#010203", True, "RVB copié"))  # the pipette copied it itself
+    assert app.window.copy_buttons["rgb"].text() == "RVB copié" and clipboard.texts == []
+    app.shutdown()
+    app.window.close()
+
+
+def test_copy_buttons_flash_then_read_as_before(qapp, tmp_path, registrar, run_key):
+    app = make_app(qapp, tmp_path, registrar, run_key, color="#0080FF")
+    app.clipboard = clipboard = FakeClipboard()
+    app.copy("hex")
+    assert app.window.copy_buttons["hex"].text() == "HEX copié" and clipboard.texts == ["#0080FF"]
+    app.copy("rgb")
+    assert app.window.copy_buttons["hex"].text() == "Copier HEX"  # only one flash at a time
+    assert app.window.copy_buttons["rgb"].text() == "RVB copié"
+    app.window._flash_timer.timeout.emit()
+    assert app.window.copy_buttons["rgb"].text() == "Copier RVB"
+    app.shutdown()
+    app.window.close()
+
+
+def test_three_tabs_keep_the_window_size(window):
+    window.show()
+    sizes = set()
+    for index in range(3):
+        window.tabs.setCurrentIndex(index)
+        sizes.add((window.width(), window.height()))
+    assert [window.tabs.tabText(i) for i in range(3)] == ["Palette", "Historique", "Harmonies"]
+    assert len(sizes) == 1 and window.width() == 440
