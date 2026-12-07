@@ -155,6 +155,7 @@ class Pipette:
         self.frozen = False
         self.button_down = False
         self.closing = False
+        self._watching_screens = False
         self.timer = QTimer(interval=16)
         self.timer.timeout.connect(self._tick)
         self._fallback = QTimer(singleShot=True, interval=600)
@@ -193,6 +194,7 @@ class Pipette:
         if isinstance(app, QGuiApplication):
             app.screenAdded.connect(self._screens_changed)
             app.screenRemoved.connect(self._screens_changed)
+            self._watching_screens = True
         target = self._veil_at(x, y)
         if target is not None:
             target.raise_()
@@ -203,7 +205,8 @@ class Pipette:
         self.timer.stop()
         self.registrar.unregister(ESCAPE_HOTKEY_ID)
         app = QGuiApplication.instance()
-        if isinstance(app, QGuiApplication):
+        if isinstance(app, QGuiApplication) and self._watching_screens:
+            self._watching_screens = False
             for signal in (app.screenAdded, app.screenRemoved):
                 try:
                     signal.disconnect(self._screens_changed)

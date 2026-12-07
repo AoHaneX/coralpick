@@ -12,7 +12,7 @@ from .autostart import Autostart, RunKey, current_command
 from .color import ColorModel, parse_hex, to_rgb_text
 from .favorites import Favorites, remember
 from .hotkey import HotkeyError, HotkeyManager, Registrar, display_hotkey
-from .overlay import Pipette
+from .overlay import ESCAPE_HOTKEY_ID, Pipette
 from .palettes import MAX_NAME, Palettes, clean_name
 from .session import ClipboardError, Outcome, PickerSession
 from .settings import Settings, SettingsStore
@@ -364,7 +364,7 @@ class CoralPickApp(QObject):
         """Quitter: close any pipette, free the shortcut and the tray icon, keep the preferences."""
         self.session.cancel()
         self.hotkeys.close()
-        self.registrar.unregister(9)
+        self.registrar.unregister(ESCAPE_HOTKEY_ID)
         self.qapp.removeNativeEventFilter(self.filter)
         self.tray.hide()
         if self.server is not None:
