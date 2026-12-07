@@ -1,8 +1,8 @@
 """One pipette session, from "Prélever à l'écran" to a picked, cancelled or failed outcome.
 
 The window, the overlay that grabs the inputs, the screen capture and the clipboard are ports, so
-the rules can be tested without Windows: every ending releases the inputs; a pick is validated and
-copied once; cancelling or failing restores the window as it was and leaves the clipboard alone.
+the rules can be tested without Windows: every ending releases the inputs; a pick is validated once
+and copied once when automatic copy is on (HEX or RVB); cancelling or failing restores the window as it was and leaves the clipboard alone.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from .color import RGB, to_hex
+from .color import RGB, to_hex, to_rgb_text
 
 
 class CaptureError(Exception):
@@ -48,6 +48,7 @@ class Outcome:
     color: str | None = None
     copied: bool = False
     message: str = ""
+    error: bool = False  # automatic copy was asked for and failed
 
 
 class PickerSession:
@@ -58,9 +59,10 @@ class PickerSession:
         capture: CapturePort,
         clipboard: ClipboardPort,
         on_finish: Callable[[Outcome], None],
+        copy_format: Callable[[], str | None] = lambda: "hex",  # read at each pick: "hex", "rgb" or None (no copy)
     ) -> None:
         self._window, self._overlay, self._capture, self._clipboard = window, overlay, capture, clipboard
-        self._on_finish = on_finish
+        self._on_finish, self._copy_format = on_finish, copy_format
         self._state: object = None
         self.active = False
 
@@ -89,13 +91,18 @@ class PickerSession:
         self.active = False
         self._overlay.close()
         color = to_hex(rgb)
-        try:
-            self._clipboard.set_text(color)
-            copied, message = True, "HEX copié"
-        except ClipboardError:
-            copied, message = False, "Copie impossible : le presse-papiers est occupé. Réessayez avec « Copier HEX »."
+        copy_format = self._copy_format()
+        copied, failed, message = False, False, f"Couleur prélevée : {color}"
+        if copy_format is not None:
+            label = "RVB" if copy_format == "rgb" else "HEX"
+            try:
+                self._clipboard.set_text(to_rgb_text(rgb) if copy_format == "rgb" else color)
+                copied, message = True, f"{label} copié"
+            except ClipboardError:
+                failed = True
+                message = f"Copie impossible : le presse-papiers est occupé. Réessayez avec « Copier {label} »."
         self._window.show_result()
-        self._on_finish(Outcome("picked", color, copied, message))
+        self._on_finish(Outcome("picked", color, copied, message, failed))
 
     def cancel(self) -> None:
         self._end(Outcome("cancelled"))

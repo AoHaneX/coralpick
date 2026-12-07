@@ -22,8 +22,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QKeySequenceEdit,
@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpinBox,
     QStyle,
+    QTabWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -42,6 +43,7 @@ from PySide6.QtWidgets import (
 from . import theme
 from .color import ColorModel, parse_hex
 from .favorites import SLOTS, Favorites
+from .harmonies import harmonies
 from .hotkey import DEFAULT_HOTKEY, display_hotkey
 
 STEP, BIG_STEP = 0.01, 0.1
@@ -181,28 +183,22 @@ class Swatch(QWidget):
         painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
 
 
-class FavoriteSlot(QPushButton):
-    removeRequested = Signal(int)
+class ColorSlot(QPushButton):
+    """A 32 px color cell, shared by the Palette, Historique and Harmonies tabs. An empty cell is dashed."""
 
-    def __init__(self, index: int) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self.index = index
         self.setObjectName("slot")
         self.setFixedSize(32, 32)
-        self.remove = QToolButton(self)
-        self.remove.setObjectName("remove")
-        self.remove.setIcon(theme.glyph("remove"))
-        self.remove.setIconSize(QSize(10, 10))
-        self.remove.setFixedSize(16, 16)
-        self.remove.move(self.width() - 16, 0)
-        self.remove.setAccessibleName(f"Retirer le favori {index + 1}")
-        self.remove.setToolTip("Retirer ce favori")
-        self.remove.clicked.connect(lambda: self.removeRequested.emit(self.index))
-        self.remove.hide()
+        self.color: str | None = None
+        self._shown: tuple[object, ...] = ()
 
-    def show_state(self, color: str | None, selected: bool) -> None:
-        number = self.index + 1
-        self.setText("" if color else "+")
+    def show_color(self, color: str | None, name: str, tooltip: str, selected: bool = False, empty: str = "") -> None:
+        if self._shown == (color, name, tooltip, selected, empty):
+            return  # restyling is the costly part, and harmonies refresh while the picker is dragged
+        self._shown = (color, name, tooltip, selected, empty)
+        self.color = color
+        self.setText("" if color else empty)
         if selected:
             border, hover = f"2px solid {theme.CYAN}", f"2px solid {theme.CYAN}"
         elif color:
@@ -214,14 +210,37 @@ class FavoriteSlot(QPushButton):
             f"QPushButton#slot {{ background: {color or theme.ABYSS}; border: {border}; }}"
             f"QPushButton#slot:hover {{ border: {hover}; {'' if color else 'background: #0e3a5c; color: #cfe4f3;'} }}"
             f"QPushButton#slot:focus {{ border: 2px solid {theme.CYAN}; }}"
+            f"QPushButton#slot:disabled {{ border: 1px dashed #2f6688; background: {theme.ABYSS}; }}"
         )
-        self.remove.setVisible(selected and color is not None)
+        self.setAccessibleName(name)
+        self.setToolTip(tooltip)
+
+
+class FavoriteSlot(ColorSlot):
+    removeRequested = Signal(int)
+
+    def __init__(self, index: int) -> None:
+        super().__init__()
+        self.index = index
+        self.remove = QToolButton(self)
+        self.remove.setObjectName("remove")
+        self.remove.setIcon(theme.glyph("remove"))
+        self.remove.setIconSize(QSize(8, 8))
+        self.remove.setFixedSize(14, 14)
+        self.remove.move(self.width() - 15, 1)
+        self.remove.setAccessibleName(f"Retirer le favori {index + 1}")
+        self.remove.setToolTip("Retirer ce favori (Suppr)")
+        self.remove.clicked.connect(lambda: self.removeRequested.emit(self.index))
+        self.remove.hide()
+
+    def show_state(self, color: str | None, selected: bool) -> None:
+        number = self.index + 1
         if color:
-            self.setAccessibleName(f"Favori {number} : {color}")
-            self.setToolTip(f"{color} — Suppr pour retirer" if selected else color)
+            name, tooltip = f"Favori {number} : {color}", f"{color} — Suppr pour retirer" if selected else color
         else:
-            self.setAccessibleName(f"Favori {number} vide : enregistrer la couleur active")
-            self.setToolTip("Enregistrer la couleur active")
+            name, tooltip = f"Favori {number} vide : enregistrer la couleur active", "Enregistrer la couleur active"
+        self.show_color(color, name, tooltip, selected, empty="+")
+        self.remove.setVisible(selected and color is not None)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.text() == "":
@@ -244,6 +263,7 @@ class MainWindow(QWidget):
     paletteLoadRequested = Signal(str)
     paletteRenameRequested = Signal()
     paletteDeleteRequested = Signal()
+    historyClearRequested = Signal()
 
     def __init__(self, model: ColorModel, favorites: Favorites, title_font: str, pinned: bool) -> None:
         super().__init__(None, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
@@ -347,48 +367,53 @@ class MainWindow(QWidget):
         copy_rgb.clicked.connect(lambda: self.copyRequested.emit("rgb"))
         copy_row.addWidget(copy_hex, 1)
         copy_row.addWidget(copy_rgb, 1)
+        self.copy_buttons = {"hex": copy_hex, "rgb": copy_rgb}
+        self._copy_labels = {"hex": "Copier HEX", "rgb": "Copier RVB"}
+        self._flash_timer = QTimer(self, singleShot=True, interval=1500)
+        self._flash_timer.timeout.connect(self._end_flash)
         fields.addWidget(pick)
         fields.addLayout(copy_row)
         body.addLayout(fields, 1)
         layout.addLayout(body)
 
-        palette = QFrame()
-        palette.setObjectName("palette")
-        band = QVBoxLayout(palette)
-        band.setContentsMargins(7, 6, 7, 6)
-        band.setSpacing(6)
-        header = QHBoxLayout()
-        header.setSpacing(6)
-        palette_label = QLabel("Palette")
-        palette_label.setObjectName("field")
         self.palette_menu = QMenu(self)
         self.palette_button = QPushButton()
         self.palette_button.setObjectName("paletteMenu")
         self.palette_button.setMenu(self.palette_menu)
         self.palette_menu.aboutToShow.connect(lambda: self.palette_menu.setMinimumWidth(self.palette_button.width()))
-        palette_label.setBuddy(self.palette_button)
         self.save_palette = self._tool("save", "Enregistrer la palette")
         if self.save_palette.icon().isNull():
             # shortcut: system floppy until ReefKit has a save icon (assets/ASSETS.md), then drop this fallback.
             self.save_palette.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogSaveButton))
         self.save_palette.clicked.connect(self.paletteSaveRequested)
-        header.addWidget(palette_label)
-        header.addWidget(self.palette_button, 1)
-        header.addWidget(self.save_palette)
-        band.addLayout(header)
-        slots = QHBoxLayout()
-        slots.setSpacing(0)
-        band.addLayout(slots)
-        self.slots: list[FavoriteSlot] = []
-        for index in range(SLOTS):
-            slot = FavoriteSlot(index)
-            slot.clicked.connect(lambda _=False, i=index: self._slot_clicked(i))
+        self.slots = [FavoriteSlot(index) for index in range(SLOTS)]
+        for slot in self.slots:
+            slot.clicked.connect(lambda _=False, i=slot.index: self._slot_clicked(i))
             slot.removeRequested.connect(self._slot_removed)
-            if index:
-                slots.addStretch(1)  # spread the ten slots evenly over the row
-            slots.addWidget(slot)
-            self.slots.append(slot)
-        layout.addWidget(palette)
+
+        self.history_label = self._muted("")
+        self.clear_history = QPushButton("Vider")
+        self.clear_history.setObjectName("link")
+        self.clear_history.setToolTip("Vider l'historique des prélèvements")
+        self.clear_history.setAccessibleName("Vider l'historique")
+        self.clear_history.clicked.connect(self.historyClearRequested)
+        self.history_slots = [ColorSlot() for _ in range(SLOTS)]
+        self.harmony_label = self._muted("")
+        self.harmony_slots = [ColorSlot() for _ in range(SLOTS)]
+        for cell in (*self.history_slots, *self.harmony_slots):
+            cell.clicked.connect(lambda _=False, c=cell: self._color_clicked(c))
+        self._harmonies: list[tuple[str, str]] = []
+        self._keep_harmonies = False
+
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("tabs")
+        self.tabs.addTab(self._tab_page([self.palette_button, self.save_palette], self.slots), "Palette")
+        self.tabs.addTab(
+            self._tab_page([self.history_label, None, self.clear_history], self.history_slots), "Historique"
+        )
+        self.tabs.addTab(self._tab_page([self.harmony_label], self.harmony_slots), "Harmonies")
+        self.tabs.currentChanged.connect(lambda _index: self._show_harmonies())
+        layout.addWidget(self.tabs)
 
         self.status = QLabel(" ")
         self.status.setObjectName("status")
@@ -398,8 +423,10 @@ class MainWindow(QWidget):
         self._status_timer.timeout.connect(lambda: self.status.setText(" "))
 
         self.model.subscribe(lambda _model: self._sync())
+        self.model.subscribe(lambda _model: self._show_harmonies())
         self._sync()
         self.show_favorites()
+        self.show_history([], True)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, pinned)
         self.resize(self.sizeHint())
         self.pick_button.setFocus()
@@ -443,6 +470,40 @@ class MainWindow(QWidget):
         button.setAccessibleName(label)
         button.setToolTip(label)
         return button
+
+    @staticmethod
+    def _muted(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("muted")
+        return label
+
+    @staticmethod
+    def _tab_page(header: list[QWidget | None], cells: list[ColorSlot] | list[FavoriteSlot]) -> QWidget:
+        """Same layout for the three tabs: a 28 px header (None = spring) over ten evenly spread cells."""
+        page = QWidget()
+        page.setObjectName("tabPage")
+        column = QVBoxLayout(page)
+        column.setContentsMargins(7, 6, 7, 7)
+        column.setSpacing(6)
+        top = QWidget()
+        top.setFixedHeight(28)
+        row = QHBoxLayout(top)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        for widget in header:
+            if widget is None:
+                row.addStretch(1)
+            else:
+                row.addWidget(widget, 1 if widget.objectName() == "paletteMenu" else 0)
+        column.addWidget(top)
+        cells_row = QHBoxLayout()
+        cells_row.setSpacing(0)
+        for index, cell in enumerate(cells):
+            if index:
+                cells_row.addStretch(1)
+            cells_row.addWidget(cell)
+        column.addLayout(cells_row)
+        return page
 
     @staticmethod
     def _field(text: str, buddy: QWidget) -> QLabel:
@@ -513,7 +574,54 @@ class MainWindow(QWidget):
             action.setEnabled(current is not None)
             action.triggered.connect(signal)
 
+    # -- history and harmonies: a click only selects the color (no history entry, no copy)
+    def show_history(self, colors: list[str], enabled: bool) -> None:
+        for index, cell in enumerate(self.history_slots):
+            color = colors[index] if index < len(colors) else None
+            cell.setEnabled(color is not None)
+            name = f"Historique {index + 1} : {color}" if color else ""
+            cell.show_color(color, name, color or "", color == self.model.hex)
+        self.clear_history.setVisible(bool(colors))
+        if not enabled:
+            text = "Enregistrement désactivé (paramètres)"
+        else:
+            text = "Dernières couleurs prélevées" if colors else "Aucun prélèvement pour l'instant"
+        self.history_label.setText(text)
+
+    def _color_clicked(self, cell: ColorSlot) -> None:
+        if cell.color is None:
+            return
+        self._keep_harmonies = cell in self.harmony_slots  # selecting a harmony keeps the set on screen
+        try:
+            self.model.set_hex(cell.color)
+        finally:
+            self._keep_harmonies = False
+
+    def _show_harmonies(self) -> None:
+        """Recomputed from the active color while the tab is shown; the cell of the active color is outlined."""
+        if not self._keep_harmonies and self.tabs.currentIndex() == 2:
+            self._harmonies = harmonies(self.model.rgb)
+            self.harmony_label.setText(f"Harmonies de {self.model.hex}")
+        for index, cell in enumerate(self.harmony_slots):
+            color, label = self._harmonies[index] if index < len(self._harmonies) else (None, "")
+            cell.setEnabled(color is not None)
+            name = f"{label} : {color}" if color else ""
+            cell.show_color(color, name, f"{color} — {label}" if color else "", color == self.model.hex)
+        for cell in self.history_slots:
+            if cell.color:
+                cell.show_color(cell.color, cell.accessibleName(), cell.toolTip(), cell.color == self.model.hex)
+
     # -- feedback
+    def flash_copied(self, kind: str) -> None:
+        """The copy button reads "HEX copié" or "RVB copié" for a moment, then its usual label again."""
+        self._end_flash()
+        self.copy_buttons[kind].setText("HEX copié" if kind == "hex" else "RVB copié")
+        self._flash_timer.start()
+
+    def _end_flash(self) -> None:
+        for kind, button in self.copy_buttons.items():
+            button.setText(self._copy_labels[kind])
+
     def show_status(self, text: str, error: bool = False) -> None:
         self.status.setProperty("error", error)
         self.status.style().unpolish(self.status)
@@ -586,10 +694,10 @@ class SettingsDialog(QDialog):
         apply_hotkey: Callable[[str], str | None],
         autostart: bool,
         set_autostart: Callable[[bool], str | None],
-        magnifier: bool,
-        set_magnifier: Callable[[bool], None],
-        close_to_tray: bool,
-        set_close_to_tray: Callable[[bool], None],
+        options: list[tuple[str, str, bool, Callable[[bool], None]]],
+        auto_copy: bool,
+        copy_format: str,
+        set_auto_copy: Callable[[bool, str], None],
     ) -> None:
         super().__init__(parent, Qt.WindowType.Dialog | Qt.WindowType.WindowCloseButtonHint)
         self.setWindowTitle("Paramètres de CoralPick")
@@ -623,16 +731,34 @@ class SettingsDialog(QDialog):
         self.autostart = QCheckBox("Lancer au démarrage de Windows")
         self.autostart.setChecked(autostart)
         self.autostart.toggled.connect(self._autostart_toggled)
-        self.magnifier = QCheckBox("Afficher la loupe")
-        self.magnifier.setChecked(magnifier)
-        self.magnifier.toggled.connect(set_magnifier)
-        self.close_to_tray = QCheckBox("Garder dans la zone de notification à la fermeture")
-        self.close_to_tray.setToolTip("Décoché, le × et Alt + F4 quittent CoralPick et libèrent le raccourci")
-        self.close_to_tray.setChecked(close_to_tray)
-        self.close_to_tray.toggled.connect(set_close_to_tray)
         layout.addWidget(self.autostart)
-        layout.addWidget(self.magnifier)
-        layout.addWidget(self.close_to_tray)
+        self.options: list[QCheckBox] = []
+        for text, tooltip, checked, setter in options:  # plain on/off preferences
+            box = QCheckBox(text)
+            box.setToolTip(tooltip)
+            box.setChecked(checked)
+            box.toggled.connect(setter)
+            layout.addWidget(box)
+            self.options.append(box)
+        self.auto_copy = QCheckBox("Copier automatiquement après prélèvement")
+        self.auto_copy.setToolTip("Chaque couleur prélevée avec la pipette ou le raccourci est copiée dans ce format")
+        self.auto_copy.setChecked(auto_copy)
+        self.copy_format = QComboBox()
+        self.copy_format.addItem("HEX", "hex")
+        self.copy_format.addItem("RVB", "rgb")
+        self.copy_format.setCurrentIndex(1 if copy_format == "rgb" else 0)
+        self.copy_format.setAccessibleName("Format de la copie automatique")
+        self.copy_format.setEnabled(auto_copy)
+        self.auto_copy.toggled.connect(self.copy_format.setEnabled)
+        self.auto_copy.toggled.connect(lambda on: set_auto_copy(on, self.copy_format.currentData()))
+        self.copy_format.currentIndexChanged.connect(
+            lambda _index: set_auto_copy(self.auto_copy.isChecked(), self.copy_format.currentData())
+        )
+        copy_row = QHBoxLayout()
+        copy_row.addWidget(self.auto_copy)
+        copy_row.addWidget(self.copy_format)
+        copy_row.addStretch()
+        layout.addLayout(copy_row)
         close = QPushButton("Fermer")
         close.setObjectName("action")
         close.clicked.connect(self.accept)

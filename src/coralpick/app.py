@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QS
 from . import theme, winapi
 from .autostart import Autostart, RunKey, current_command
 from .color import ColorModel, parse_hex, to_rgb_text
-from .favorites import Favorites
+from .favorites import Favorites, remember
 from .hotkey import HotkeyError, HotkeyManager, Registrar, display_hotkey
 from .overlay import Pipette
 from .palettes import MAX_NAME, Palettes, clean_name
@@ -62,7 +62,9 @@ class CoralPickApp(QObject):
         self.window.set_capture_exclusion(lambda on: winapi.exclude_from_capture(int(self.window.winId()), on))
         self.clipboard = QtClipboard()
         self.pipette = Pipette(registrar, lambda: self.settings.magnifier)
-        self.session = PickerSession(self.window, self.pipette, self.pipette, self.clipboard, self.picked)
+        self.session = PickerSession(
+            self.window, self.pipette, self.pipette, self.clipboard, self.picked, self._auto_copy_format
+        )
         self.pipette.session = self.session
         self.hotkeys = HotkeyManager(registrar)
         self.filter = HotkeyFilter(self)
@@ -80,6 +82,8 @@ class CoralPickApp(QObject):
         self.window.paletteLoadRequested.connect(self.load_palette)
         self.window.paletteRenameRequested.connect(self.rename_palette)
         self.window.paletteDeleteRequested.connect(self.delete_palette)
+        self.window.historyClearRequested.connect(self.clear_history)
+        self.window.show_history(self.settings.history, self.settings.history_enabled)
         self._show_palettes()
         self.window.hideRequested.connect(self.hide_window)
         self.window.closeRequested.connect(self.close_window)
@@ -134,8 +138,13 @@ class CoralPickApp(QObject):
     def picked(self, outcome: Outcome) -> None:
         if outcome.kind == "picked" and outcome.color:
             self.model.set_hex(outcome.color)
+            if self.settings.history_enabled:
+                self.settings.history = remember(self.settings.history, outcome.color)
+                self._show_history()
             self.save()
-            self.window.show_status(outcome.message, error=not outcome.copied)
+            self.window.show_status(outcome.message, error=outcome.error)
+            if outcome.copied:
+                self.window.flash_copied(self.settings.copy_format)
         elif outcome.kind == "failed":
             self.notify(outcome.message, error=True)
 
@@ -146,7 +155,20 @@ class CoralPickApp(QObject):
         except ClipboardError:
             self.window.show_status("Copie impossible : le presse-papiers est occupé. Réessayez.", error=True)
             return
-        self.window.show_status("HEX copié" if kind == "hex" else "RVB copié")
+        self.window.flash_copied(kind)
+
+    def _auto_copy_format(self) -> str | None:
+        """Read by the pipette at each pick: only a pick is copied automatically, never a selection."""
+        return self.settings.copy_format if self.settings.auto_copy else None
+
+    def clear_history(self) -> None:
+        self.settings.history = []
+        self._show_history()
+        self.save()
+        self.window.show_status("Historique vidé")
+
+    def _show_history(self) -> None:
+        self.window.show_history(self.settings.history, self.settings.history_enabled)
 
     def notify(self, text: str, error: bool = False) -> None:
         if self.window.isVisible() and not self.window.isMinimized():
@@ -250,10 +272,29 @@ class CoralPickApp(QObject):
             self.change_hotkey,
             self.autostart.is_enabled(),
             self.change_autostart,
-            self.settings.magnifier,
-            self._magnifier,
-            self.settings.close_to_tray,
-            self._close_to_tray,
+            [
+                (
+                    "Afficher la loupe",
+                    "Loupe autour du pixel visé",
+                    self.settings.magnifier,
+                    lambda on: self.set_option("magnifier", on),
+                ),
+                (
+                    "Garder dans la zone de notification à la fermeture",
+                    "Décoché, le × et Alt + F4 quittent CoralPick et libèrent le raccourci",
+                    self.settings.close_to_tray,
+                    lambda on: self.set_option("close_to_tray", on),
+                ),
+                (
+                    "Enregistrer l'historique des prélèvements",
+                    "Les dix dernières couleurs prélevées, dans l'onglet Historique",
+                    self.settings.history_enabled,
+                    lambda on: self.set_option("history_enabled", on),
+                ),
+            ],  # fmt: skip
+            self.settings.auto_copy,
+            self.settings.copy_format,
+            self.set_auto_copy,
         )
         dialog.exec()
 
@@ -273,12 +314,14 @@ class CoralPickApp(QObject):
             return f"Le démarrage automatique n'a pas pu être modifié ({error.strerror or error})."
         return None
 
-    def _magnifier(self, enabled: bool) -> None:
-        self.settings.magnifier = enabled
+    def set_option(self, name: str, enabled: bool) -> None:
+        """magnifier, close_to_tray or history_enabled: read when used, so saving is enough."""
+        setattr(self.settings, name, enabled)
+        self._show_history()  # its header says when recording is off
         self.save()
 
-    def _close_to_tray(self, enabled: bool) -> None:
-        self.settings.close_to_tray = enabled
+    def set_auto_copy(self, enabled: bool, copy_format: str) -> None:
+        self.settings.auto_copy, self.settings.copy_format = enabled, copy_format
         self.save()
 
     def _pinned(self, pinned: bool) -> None:

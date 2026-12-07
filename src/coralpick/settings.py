@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .color import normalize_hex
-from .favorites import SLOTS, normalize_slots
+from .favorites import SLOTS, normalize_history, normalize_slots
 from .hotkey import DEFAULT_HOTKEY, HotkeyError, parse_hotkey
 from .palettes import normalize_palettes
 
@@ -30,6 +30,10 @@ class Settings:
     close_to_tray: bool = True  # False: the × and Alt+F4 quit CoralPick
     palettes: dict[str, list[str | None]] = field(default_factory=dict)
     palette: str | None = None  # the loaded palette, if any
+    history: list[str] = field(default_factory=list)  # last picked colors, newest first
+    history_enabled: bool = True
+    auto_copy: bool = True  # copy each pipette pick; on by default, as in the first versions
+    copy_format: str = "hex"  # "hex" or "rgb"
 
     @classmethod
     def from_data(cls, data: object) -> Settings:
@@ -43,17 +47,24 @@ class Settings:
             hotkey = defaults.hotkey
         color = data.get("color")
         palettes = normalize_palettes(data.get("palettes"))
+
+        def flag(name: str) -> bool:
+            value = data.get(name)
+            return value if isinstance(value, bool) else bool(getattr(defaults, name))
+
         return cls(
             color=(normalize_hex(color) if isinstance(color, str) else None) or defaults.color,
             favorites=normalize_slots(data.get("favorites")),
             hotkey=hotkey,
-            magnifier=data["magnifier"] if isinstance(data.get("magnifier"), bool) else defaults.magnifier,
-            pinned=data["pinned"] if isinstance(data.get("pinned"), bool) else defaults.pinned,
-            close_to_tray=data["close_to_tray"]
-            if isinstance(data.get("close_to_tray"), bool)
-            else defaults.close_to_tray,
+            magnifier=flag("magnifier"),
+            pinned=flag("pinned"),
+            close_to_tray=flag("close_to_tray"),
             palettes=palettes,
             palette=data["palette"] if isinstance(data.get("palette"), str) and data["palette"] in palettes else None,
+            history=normalize_history(data.get("history")),
+            history_enabled=flag("history_enabled"),
+            auto_copy=flag("auto_copy"),
+            copy_format=data["copy_format"] if data.get("copy_format") in ("hex", "rgb") else defaults.copy_format,
         )
 
 
