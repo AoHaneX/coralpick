@@ -380,6 +380,8 @@ class MainWindow(QWidget):
         self.palette_button = QPushButton()
         self.palette_button.setObjectName("paletteMenu")
         self.palette_button.setMenu(self.palette_menu)
+        # Ignored: a long palette name (up to 40 characters) is cut, it never widens the window.
+        self.palette_button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.palette_menu.aboutToShow.connect(lambda: self.palette_menu.setMinimumWidth(self.palette_button.width()))
         self.save_palette = self._tool("save", "Enregistrer la palette")
         if self.save_palette.icon().isNull():
@@ -418,6 +420,8 @@ class MainWindow(QWidget):
         self.status = QLabel(" ")
         self.status.setObjectName("status")
         self.status.setAccessibleName("État")
+        # Ignored: a long message must never widen the window (it would not shrink back); it is elided instead.
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         layout.addWidget(self.status)
         self._status_timer = QTimer(self, singleShot=True, interval=3500)
         self._status_timer.timeout.connect(lambda: self.status.setText(" "))
@@ -626,7 +630,9 @@ class MainWindow(QWidget):
         self.status.setProperty("error", error)
         self.status.style().unpolish(self.status)
         self.status.style().polish(self.status)
-        self.status.setText(text)
+        shown = self.status.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, max(self.status.width(), 200))
+        self.status.setText(shown)
+        self.status.setToolTip(text if shown != text else "")
         self._status_timer.start()
 
     # -- title bar
