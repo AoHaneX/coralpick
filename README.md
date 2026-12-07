@@ -1,10 +1,18 @@
 # CoralPick
 
+[![Checks](https://github.com/AoHaneX/coralpick/actions/workflows/checks.yml/badge.svg)](https://github.com/AoHaneX/coralpick/actions/workflows/checks.yml)
+
 Pipette de couleurs à l'écran pour Windows 11 x64, de la suite ReefKit. Mascotte : Cory, le corail à la pipette.
 
 Lancez la pipette avec **Prélever à l'écran** ou **Ctrl + Alt + P** depuis n'importe quelle application : la
 fenêtre se masque, une mire avec loupe et code HEX suit le curseur, un clic valide le pixel et copie son code
 `#RRGGBB` (ou `rgb(R, V, B)`, au choix dans les paramètres). Le clic n'atteint pas l'application du dessous. **Échap** annule sans toucher au presse-papiers.
+
+## Installer CoralPick
+
+Version autonome (Windows 10 version 2004 ou plus récent, et Windows 11, 64 bits, sans Python) : télécharger depuis les
+releases du dépôt `CoralPick-vX.Y.Z-setup.exe` (installeur) ou `CoralPick-vX.Y.Z-win64.zip` (portable). Détails, données
+utilisateur et construction : [`docs/distribution-windows.md`](docs/distribution-windows.md).
 
 ## Fonctions
 
@@ -57,7 +65,7 @@ pas d'appel réseau (le seul canal est un tube nommé local entre deux lancement
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,audit,build]"
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,audit,build]" -c requirements-tested.txt
 .\.venv\Scripts\python.exe -m coralpick
 ```
 
@@ -90,7 +98,7 @@ Recette réelle de la pipette sur les écrans du poste (déplace la souris et cl
 powershell -NoProfile -File scripts\build_windows.ps1
 ```
 
-Produit dans `release\`, selon la [convention de release ReefKit](../../docs/conventions-releases.md) :
+Produit dans `release\`, selon la convention de release ReefKit (voir [`docs/distribution-windows.md`](docs/distribution-windows.md)) :
 `CoralPick-vX.Y.Z-win64.zip` (portable, `CoralPick.exe` à la racine), `CoralPick-vX.Y.Z-setup.exe` (Inno Setup 6,
 utilisateur courant, sans droits d'administrateur), `SHA256SUMS.txt` et `release-notes.md`. Le script lance
 l'autotest depuis l'archive extraite dans un dossier avec espaces et accents, sans Python dans le `PATH`, puis
@@ -138,6 +146,7 @@ contenus protégés, compte Windows standard. Limites attendues :
 - `src/coralpick/` : `color.py`, `favorites.py`, `palettes.py`, `harmonies.py`, `settings.py`, `hotkey.py`, `autostart.py`, `geometry.py`,
   `session.py` (logique sans Windows) ; `winapi.py` (Win32 par ctypes) ; `window.py`, `overlay.py`, `app.py`,
   `theme.py` (interface) ; `assets/` (Cory, icônes ReefKit, fond marin, Chakra Petch).
+- `docs/` : [`architecture.md`](docs/architecture.md), [`distribution-windows.md`](docs/distribution-windows.md), [`specification.md`](docs/specification.md), décisions.
 - `tests/` : pytest, doubles pour le registre, les raccourcis et le presse-papiers.
 - `packaging/` : PyInstaller, Inno Setup, outil de release commun ReefKit.
 - `scripts/` : contrôles, build, icônes, recette de la pipette.
@@ -145,4 +154,4 @@ contenus protégés, compte Windows standard. Limites attendues :
 ## Licence
 
 Code sous licence MIT ; illustrations et icônes : tous droits réservés ; police Chakra Petch sous SIL OFL 1.1.
-Voir [LICENSE](LICENSE).
+Voir [LICENSE](LICENSE) et [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
