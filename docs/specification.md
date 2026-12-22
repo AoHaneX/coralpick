@@ -7,7 +7,9 @@
   teinte, aplat, HEX et R, V, B ; « Copier HEX », « Copier RVB » (`rgb(R, G, B)`) ; onglets Palette (dix favoris, palettes nommées), Historique (dix derniers prélèvements) et Harmonies (dix couleurs calculées) ;
   épingle au premier plan ; paramètres (raccourci, démarrage avec Windows, loupe, historique, copie automatique et son format, fermeture vers la zone de notification ou arrêt) ; zone de notification ;
   instance unique.
-- **Hors V1 :** contraste texte/fond, export de palettes, dégradés, réglage des harmonies.
+- **Depuis 1.1.0, par les assistants IA seulement** (aucun écran ajouté) : contraste texte/fond, écart de couleurs,
+  couleurs d'une image, export de palettes.
+- **Hors périmètre :** dégradés, réglage des harmonies.
 - **Public cible :** développeurs, graphistes, utilisateurs de la suite ReefKit sous Windows 11 x64.
 - **Mascotte :** Cory, corail à la pipette (`Shrimpy/Mascottes/Cory.png`).
 - **Adaptations Reef Design :** surfaces, champs, boutons et focus de Shrimp'It (tokens 0.2.0-draft) ; bleu nuit,

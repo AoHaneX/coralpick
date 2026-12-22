@@ -38,7 +38,7 @@ version = { attr = "coralpick.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-coralpick = ["assets/branding/*.png", "assets/icons/*.png", "assets/backgrounds/*.webp", "assets/fonts/*.ttf", "assets/licenses/*.txt", "assets/*.md"]
+coralpick = ["assets/branding/*.png", "assets/icons/*.png", "assets/backgrounds/*.webp", "assets/fonts/*.ttf", "assets/licenses/*.txt", "assets/*.md", "assets/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

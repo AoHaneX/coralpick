@@ -45,8 +45,15 @@ class Palettes:
             return any(slots)
         return self._saved[self.current] != slots
 
-    def save(self, name: str, slots: Slots) -> None:
+    def slots(self, name: str) -> Slots:
+        return list(self._saved[name])
+
+    def put(self, name: str, slots: Slots) -> None:
+        """Store a palette without changing which one is loaded."""
         self._saved[name] = list(slots)
+
+    def save(self, name: str, slots: Slots) -> None:
+        self.put(name, slots)
         self.current = name
 
     def load(self, name: str) -> Slots:

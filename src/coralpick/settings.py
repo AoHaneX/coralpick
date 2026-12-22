@@ -72,9 +72,13 @@ class SettingsStore:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or data_directory() / "settings.json"
 
+    def read(self) -> Settings:
+        """The saved preferences; OSError or ValueError when they cannot be read (nothing is touched)."""
+        return Settings.from_data(json.loads(self.path.read_text(encoding="utf-8")))
+
     def load(self) -> Settings:
         try:
-            return Settings.from_data(json.loads(self.path.read_text(encoding="utf-8")))
+            return self.read()
         except FileNotFoundError:
             return Settings()
         except ValueError:  # invalid JSON or bytes that are not UTF-8

@@ -53,6 +53,13 @@ class Favorites:
         self.selected = index
         return color
 
+    def add(self, color: str) -> bool:
+        """Store a color in the first empty slot, keeping the selection; False when the ten are full."""
+        if None not in self._slots:
+            return False
+        self._slots[self._slots.index(None)] = normalize_hex(color)
+        return True
+
     def replace(self, colors: Iterable[str | None]) -> None:
         """Show another palette's ten colors; no slot stays selected."""
         self._slots = normalize_slots(list(colors))

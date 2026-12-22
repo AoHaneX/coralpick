@@ -4,7 +4,12 @@
 
 ```text
 src/coralpick/
-├── __main__.py     point d'entrée : --background, --self-test, instance unique (mutex + tube nommé local)
+├── __main__.py     point d'entrée : --background, --self-test, --api, instance unique (mutex + tube nommé local)
+├── bridge.py       --api : une demande d'assistant, appliquée à la fenêtre ouverte ou au fichier de réglages
+├── agent.py        les opérations offertes aux assistants, confirmations comprises
+├── analysis.py     Delta E 2000, contraste WCAG, couleurs dominantes — sans Qt
+├── export.py       palette en JSON, CSS, QSS, Tailwind, texte — sans Qt
+├── images.py       lecture des pixels d'une image et nuancier PNG (Qt)
 ├── app.py          câblage : réglages, fenêtre, pipette, raccourci global, zone de notification, palettes
 ├── window.py       fenêtre sans bordure (sélecteur, champs, onglets Palette / Historique / Harmonies) et
 │                   boîte de dialogue des paramètres
@@ -58,6 +63,10 @@ la pipette sans écran.
 - Seule autre trace : la valeur `CoralPick` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, présente
   uniquement si le démarrage avec Windows est activé ; elle est réécrite au lancement si le chemin de
   l'exécutable a changé (`Autostart.refresh`).
+
+## Assistants IA
+
+Voir [`decisions/0002-interface-assistant.md`](decisions/0002-interface-assistant.md).
 
 ## Interface
 

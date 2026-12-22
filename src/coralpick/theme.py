@@ -89,6 +89,13 @@ def stylesheet(font: str) -> str:
     QLineEdit:hover, QSpinBox:hover {{ border-color: #2f7396; }}
     QSpinBox::up-button, QSpinBox::down-button {{ width: 0; }}
     QCheckBox {{ spacing: 8px; border: 1px solid transparent; border-radius: 5px; padding: 2px; }}
+    QCheckBox::indicator {{ width: 18px; height: 18px; border: 1px solid #214967; border-radius: 5px; background: #102b48; }}
+    QCheckBox::indicator:hover {{ border-color: #23caec; }}
+    QCheckBox::indicator:checked {{ background: #16c7ea; border-color: #27e0ff; image: url("{(ASSETS / "icons" / "check.png").as_posix()}"); }}
+    QCheckBox::indicator:focus {{ width: 16px; height: 16px; border: 2px solid #27e0ff; }}
+    QCheckBox::indicator:checked:focus {{ border-color: #e8edff; }}
+    QCheckBox::indicator:disabled {{ background: #14354d; border-color: #204762; }}
+    QCheckBox::indicator:checked:disabled {{ background: #7b92ad; }}
     QMenu {{ background: {ABYSS}; border: 1px solid {LINE}; padding: 4px; }}
     QMenu::item {{ padding: 6px 18px 6px 28px; border-radius: 6px; }}
     QMenu::item:selected {{ background: #0e4a6e; color: {TEXT}; }}
