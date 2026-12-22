@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Interface pour les assistants IA, utilisée par ReefKit Tools (`CoralPick.exe --api`) : lire la couleur active, les
+  favoris, l'historique et les palettes ; créer, modifier (avec confirmation) et charger une palette ; ajouter un favori.
+  Les changements s'affichent aussitôt dans la fenêtre ouverte.
+- Couleurs dominantes d'une image locale, harmonies, écart Delta E 2000, contraste WCAG.
+- Export d'une palette en JSON, CSS, QSS, Tailwind, liste HEX ou nuancier PNG.
+- Les cases à cocher montrent une vraie coche.
+
 ## 1.0.0
 
 Première version de CoralPick, la pipette de couleurs de ReefKit.

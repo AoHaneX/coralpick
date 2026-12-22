@@ -53,13 +53,21 @@ utilisateur et construction : [`docs/distribution-windows.md`](docs/distribution
 | Copier automatiquement après prélèvement | coché, HEX | Chaque pixel validé à la pipette, par le bouton ou le raccourci global, est copié en HEX ou en RVB. Décoché, le prélèvement change seulement la couleur active. |
 | Garder dans la zone de notification à la fermeture | coché | Décoché, le × et Alt + F4 quittent CoralPick (comme **Quitter**). Échap masque toujours la fenêtre. Sans zone de notification, la fermeture quitte toujours. |
 
+### Assistants IA
+
+Avec [ReefKit Tools](https://github.com/AoHaneX/ReefKit-Tools) 0.2.0 ou plus, un assistant IA peut lire et enregistrer
+vos palettes, extraire les couleurs d'une image, vérifier un contraste et exporter un thème : « Analyse cette
+illustration et enregistre ses dix couleurs principales sous le nom Illustration marine ». Tout reste sur le PC. Les
+changements s'affichent dans la fenêtre ouverte ; remplacer une palette demande votre accord ; ouvrez CoralPick au
+moins une fois avant.
+
 ### Données
 
 Seuls les préférences, la couleur active, les favoris, les palettes et l'historique (dix codes HEX) sont enregistrés, dans
 `%LOCALAPPDATA%\BlueShrimp\CoralPick\settings.json` (un fichier illisible est mis de côté en
 `settings.invalid.json` et les valeurs par défaut sont reprises). Les pixels restent en mémoire pendant la pipette,
 qui ne capture l'écran qu'entre son ouverture et sa fermeture. Pas de télémétrie, pas de lecture du presse-papiers,
-pas d'appel réseau (le seul canal est un tube nommé local entre deux lancements).
+pas d'appel réseau (le seul canal est un tube nommé local, utilisé par un second lancement et par `--api`).
 
 ## Démarrage depuis les sources (PowerShell)
 

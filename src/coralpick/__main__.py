@@ -1,9 +1,11 @@
-"""Start CoralPick: ``python -m coralpick [--background]``; ``--self-test REPORT`` checks a build."""
+"""Start CoralPick: ``python -m coralpick [--background]``; ``--self-test REPORT`` checks a build;
+``--api REQUEST RESPONSE`` answers one request from an AI assistant (ReefKit Tools)."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 import tempfile
 import traceback
@@ -25,9 +27,10 @@ def self_test(report: Path) -> int:
     """Check, without touching the real profile, that a build has its code, Qt and its resources."""
     lines: list[str] = []
     try:
+        from PySide6.QtGui import QImageReader
         from PySide6.QtWidgets import QApplication
 
-        from . import __version__, theme, winapi
+        from . import __version__, agent, theme, winapi
         from .color import ColorModel
         from .favorites import Favorites
         from .settings import Settings, SettingsStore
@@ -44,6 +47,10 @@ def self_test(report: Path) -> int:
         font = theme.title_font()
         _check(font != "Consolas", "police Chakra Petch introuvable")
         lines.append(f"Police du titre : {font}")
+        formats = {bytes(f.data()).decode() for f in QImageReader.supportedImageFormats()}
+        _check({"png", "jpg", "webp"} <= formats, "formats d'image manquants")
+        marker = json.loads((theme.ASSETS / "agent.json").read_text(encoding="utf-8"))
+        _check(marker == {"api": agent.API_VERSION, "version": __version__}, "interface assistant")
         with tempfile.TemporaryDirectory() as folder:
             store = SettingsStore(Path(folder) / "settings.json")
             store.save(Settings(color="#12AB34", favorites=["#000000"]))
@@ -79,9 +86,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="coralpick", description="Pipette de couleurs à l'écran")
     parser.add_argument("--background", action="store_true", help="démarrer dans la zone de notification")
     parser.add_argument("--self-test", metavar="REPORT", type=Path, help="vérifier l'installation puis quitter")
+    parser.add_argument("--api", nargs=2, metavar=("REQUEST", "RESPONSE"), type=Path,
+                        help="répondre à une demande d'assistant (JSON) puis quitter")  # fmt: skip
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     if args.self_test:
         return self_test(args.self_test)
+    if args.api:
+        from . import bridge
+
+        return bridge.run(*args.api)
 
     from PySide6.QtWidgets import QApplication
 

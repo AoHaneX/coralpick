@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from PySide6.QtCore import QAbstractNativeEventFilter, QByteArray, QObject, QTimer
 from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon
 
-from . import theme, winapi
+from . import agent, bridge, theme, winapi
 from .autostart import Autostart, RunKey, current_command
 from .color import ColorModel, parse_hex, to_rgb_text
 from .favorites import Favorites, remember
@@ -41,6 +44,18 @@ class HotkeyFilter(QAbstractNativeEventFilter):
         return False, 0
 
 
+def _load(store: SettingsStore) -> Settings:
+    """Wait for an assistant's write in progress, so that the window does not start from older data."""
+    directory: Path = store.path.parent
+    if not directory.is_dir():
+        return store.load()
+    try:
+        with bridge.data_lock(directory):
+            return store.load()
+    except agent.AgentError:
+        return store.load()
+
+
 class CoralPickApp(QObject):
     def __init__(
         self,
@@ -53,7 +68,7 @@ class CoralPickApp(QObject):
     ) -> None:
         super().__init__()
         self.qapp, self.store, self.registrar = qapp, store, registrar
-        self.settings: Settings = store.load()
+        self.settings: Settings = _load(store)
         self.autostart = Autostart(run_key, current_command())
         self.autostart.refresh()
         self.model = ColorModel(parse_hex(self.settings.color) or (0, 0, 0))
@@ -342,15 +357,46 @@ class CoralPickApp(QObject):
         if socket is None:
             return
 
+        received = bytearray()
+
         def read() -> None:
-            if bytes(socket.readAll().data()).strip() != b"background":
+            received.extend(socket.readAll().data())
+            if received.startswith(b"{"):  # an assistant's request, ended by a new line
+                if b"\n" not in received and len(received) <= bridge.MAX_REQUEST:
+                    return
+                socket.write(self.serve_agent(bytes(received)) + b"\n")
+            elif received.strip() != b"background":
                 self.window.bring_to_front()
             socket.disconnectFromServer()
 
         socket.readyRead.connect(read)
         socket.disconnected.connect(socket.deleteLater)
 
-    def save(self) -> None:
+    def serve_agent(self, line: bytes) -> bytes:
+        """Apply an assistant's request to what is on screen, show it and save it."""
+        try:
+            request = json.loads(line)
+            op, args = request["op"], request["args"]
+            if request["api"] != agent.API_VERSION or op not in agent.READ_OPS | agent.WRITE_OPS:
+                raise agent.AgentError("invalid_input", "Demande non prise en charge.")
+            if op in agent.WRITE_OPS and QApplication.activeModalWidget() is not None:
+                raise agent.AgentError("busy", "CoralPick attend une réponse dans une boîte de dialogue.")
+            library = agent.Library(self.model.hex, self.favorites, self.palettes, self.settings.history)
+            result, message = agent.state_op(op, args, library, bool(request.get("dry_run")))
+            if message:
+                self.window.show_favorites()
+                self._show_palettes()
+                if not self.save():
+                    raise agent.AgentError("write_failed", "Changement affiché mais non enregistré sur le disque.")
+                self.window.show_status(message)
+            answer = {"ok": True, "result": result}
+        except agent.AgentError as error:
+            answer = {"ok": False, "error": {"code": error.code, "message": error.message}}
+        except (ValueError, KeyError, TypeError):
+            answer = {"ok": False, "error": {"code": "invalid_input", "message": "Demande illisible."}}
+        return json.dumps(answer, ensure_ascii=False).encode()
+
+    def save(self) -> bool:
         self.settings.color = self.model.hex
         self.settings.favorites = self.favorites.slots
         self.settings.palettes = self.palettes.as_dict()
@@ -359,6 +405,8 @@ class CoralPickApp(QObject):
             self.store.save(self.settings)
         except OSError as error:
             self.notify(f"Les préférences n'ont pas pu être enregistrées ({error.strerror or error}).", error=True)
+            return False
+        return True
 
     def shutdown(self) -> None:
         """Quitter: close any pipette, free the shortcut and the tray icon, keep the preferences."""

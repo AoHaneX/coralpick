@@ -68,6 +68,8 @@ _signatures: list[tuple[Any, list[Any], Any]] = [
     (gdi32.DeleteObject, [w.HGDIOBJ], w.BOOL),
     (gdi32.DeleteDC, [w.HDC], w.BOOL),
     (kernel32.CreateMutexW, [ctypes.c_void_p, w.BOOL, w.LPCWSTR], w.HANDLE),
+    (kernel32.OpenMutexW, [w.DWORD, w.BOOL, w.LPCWSTR], w.HANDLE),
+    (kernel32.CloseHandle, [w.HANDLE], w.BOOL),
 ]  # fmt: skip
 for _function, _arguments, _result in _signatures:
     _function.argtypes, _function.restype = _arguments, _result
@@ -149,6 +151,14 @@ def claim_single_instance(name: str) -> bool:
     ctypes.set_last_error(0)
     handle = kernel32.CreateMutexW(None, False, name)
     return bool(handle) and ctypes.get_last_error() != ERROR_ALREADY_EXISTS
+
+
+def instance_running(name: str) -> bool:
+    """True when a process holds this name, without claiming it."""
+    handle = kernel32.OpenMutexW(0x00100000, False, name)  # SYNCHRONIZE
+    if handle:
+        kernel32.CloseHandle(handle)
+    return bool(handle)
 
 
 def set_app_id(app_id: str) -> None:
