@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/AoHaneX/coralpick/actions/workflows/checks.yml/badge.svg)](https://github.com/AoHaneX/coralpick/actions/workflows/checks.yml)
 
-Pipette de couleurs à l'écran pour Windows 11 x64, de la suite ReefKit. Mascotte : Cory, le corail à la pipette.
+Pipette de couleurs à l'écran pour Windows 10 et 11 (64 bits), de la suite ReefKit. Mascotte : Cory, le corail à la pipette.
 
 Lancez la pipette avec **Prélever à l'écran** ou **Ctrl + Alt + P** depuis n'importe quelle application : la
 fenêtre se masque, une mire avec loupe et code HEX suit le curseur, un clic valide le pixel et copie son code
@@ -55,7 +55,7 @@ utilisateur et construction : [`docs/distribution-windows.md`](docs/distribution
 
 ### Assistants IA
 
-Avec [ReefKit Tools](https://github.com/AoHaneX/ReefKit-Tools) 0.2.0 ou plus, un assistant IA peut lire et enregistrer
+Avec [ReefKit Tools](https://github.com/AoHaneX/ReefKit-Tools) 1.0.0 ou plus, un assistant IA peut lire et enregistrer
 vos palettes, extraire les couleurs d'une image, vérifier un contraste et exporter un thème : « Analyse cette
 illustration et enregistre ses dix couleurs principales sous le nom Illustration marine ». Tout reste sur le PC. Les
 changements s'affichent dans la fenêtre ouverte ; remplacer une palette demande votre accord ; ouvrez CoralPick au

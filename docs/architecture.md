@@ -31,7 +31,7 @@ packaging/          coralpick.spec, coralpick.iss, release.json + reefkit_releas
 tests/              pytest hors écran, doubles pour le registre, les raccourcis, l'écran et le presse-papiers
 ```
 
-Règle de découpage (voir `AGENTS.md`) : la logique est dans des modules sans Qt ni Windows, testables seuls ; les
+Règle de découpage : la logique est dans des modules sans Qt ni Windows, testables seuls ; les
 appels Win32 sont tous dans `winapi.py` ; l'interface est dans `window.py`, `overlay.py` et `app.py`. Les ports de
 `session.py` (`WindowPort`, `OverlayPort`, `CapturePort`, `ClipboardPort`) permettent de tester toutes les règles de
 la pipette sans écran.
