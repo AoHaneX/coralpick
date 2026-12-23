@@ -91,10 +91,9 @@ désinstallation. Avant une publication, lancer aussi `scripts\check.ps1` et `sc
    `availableVersion` de l'entrée `coralpick` dans `reefkit/catalog.json` (convention décrite dans
    `docs/conventions-releases.md` du dossier Reef, hors de ce dépôt).
 
-Le dépôt `AoHaneX/coralpick` est **privé** pour l'instant : ReefKit Launcher ne peut pas télécharger ses releases
-sans authentification. Le rendre public avant d'activer l'entrée du catalogue. La licence est celle des autres
-applications ReefKit : MIT pour le code, illustrations réservées ([`LICENSE`](../LICENSE), livré en `LICENSE.txt` à
-côté de `CoralPick.exe` et affiché par l'installeur).
+Le dépôt `AoHaneX/coralpick` est public : ReefKit Launcher télécharge ses releases sans authentification. La licence est
+celle des autres applications ReefKit : MIT pour le code, illustrations réservées ([`LICENSE`](../LICENSE), livré en
+`LICENSE.txt` à côté de `CoralPick.exe` et affiché par l'installeur).
 
 ## Convention de release
 
