@@ -200,3 +200,10 @@ def test_process_with_an_open_window_updates_it(tmp_path, qapp):
     finally:
         app.shutdown()
         app.window.deleteLater()
+
+
+def test_an_unwritable_response_is_a_failure_code_not_an_exception(tmp_path, qapp):
+    request = tmp_path / "request.json"
+    request.write_text(json.dumps({"api": 1, "op": "info", "args": {}}), encoding="utf-8")
+    assert bridge.run(request, tmp_path / "missing" / "response.json") == 1
+    assert bridge.run(request, tmp_path / "response.json") == 0
