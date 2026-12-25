@@ -36,7 +36,7 @@ def title_font() -> str:
 
 
 def glyph(kind: str) -> QIcon:
-    """ReefKit's own pixel-art icons (assets/icons, see assets/ASSETS.md): settings, pin and close.
+    """ReefKit's own pixel-art icons (assets/icons, see assets/ASSETS.md): settings, pin, minimize and close.
     The pin keeps one image; its pinned state is the checked button. Removing a favorite uses the cross."""
     path = ASSETS / "icons" / f"{'close' if kind == 'remove' else kind}.png"
     return QIcon(str(path)) if path.is_file() else QIcon()

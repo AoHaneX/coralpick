@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Bouton « Réduire » dans la barre de titre, à côté de l'épingle et des paramètres.
+
 ## 1.1.0
 
 - Interface pour les assistants IA, utilisée par ReefKit Tools (`CoralPick.exe --api`) : lire la couleur active, les
