@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1
+## À venir
 
 - Bouton « Réduire » dans la barre de titre, à côté de l'épingle et des paramètres.
 - L'interface pour les assistants (`--api`) quitte avec le code 1 quand elle ne peut pas écrire sa réponse, au lieu de planter.
