@@ -5,7 +5,7 @@
 - **Fonctions indispensables (V1) :** pipette par bouton ou raccourci global (défaut Ctrl + Alt + P) avec mire, HEX
   et loupe ; copie automatique en HEX ou RVB (désactivable) ; une couleur active synchronisée entre carré saturation/luminosité,
   teinte, aplat, HEX et R, V, B ; « Copier HEX », « Copier RVB » (`rgb(R, G, B)`) ; onglets Palette (dix favoris, palettes nommées), Historique (dix derniers prélèvements) et Harmonies (dix couleurs calculées) ;
-  épingle au premier plan ; paramètres (raccourci, démarrage avec Windows, loupe, historique, copie automatique et son format, fermeture vers la zone de notification ou arrêt) ; zone de notification ;
+  épingle au premier plan ; réduction dans la barre des tâches ; paramètres (raccourci, démarrage avec Windows, loupe, historique, copie automatique et son format, fermeture vers la zone de notification ou arrêt) ; zone de notification ;
   instance unique.
 - **Depuis 1.1.0, par les assistants IA seulement** (aucun écran ajouté) : contraste texte/fond, écart de couleurs,
   couleurs d'une image, export de palettes.

@@ -37,7 +37,8 @@ utilisateur et construction : [`docs/distribution-windows.md`](docs/distribution
   remplace sa palette après confirmation) ; la liste **Palette** recharge une palette, la renomme ou la supprime
   (les couleurs affichées restent). Modifier les cases ne change pas la palette enregistrée : son nom prend un
   « * » jusqu'au prochain clic sur la disquette, et recharger une palette demande confirmation.
-- Épingle de la barre de titre pour garder la fenêtre au premier plan (désactivée au premier lancement).
+- Épingle de la barre de titre pour garder la fenêtre au premier plan (désactivée au premier lancement), et bouton **Réduire**
+  pour la mettre dans la barre des tâches.
 - Par défaut, le × et Alt + F4 masquent la fenêtre (Échap aussi) : CoralPick reste dans la zone de notification (**Ouvrir CoralPick**,
   **Quitter**), comme ReefKit et Claminder. **Quitter** arrête le processus et libère le raccourci. Un second
   lancement réaffiche la fenêtre de l'instance déjà ouverte.

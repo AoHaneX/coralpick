@@ -77,6 +77,7 @@ Voir [`decisions/0002-interface-assistant.md`](decisions/0002-interface-assistan
   Les écouteurs ne sont prévenus que d'un vrai changement.
 - Trois onglets de même taille : Palette (dix favoris, palettes nommées), Historique (dix derniers prélèvements),
   Harmonies (calculées à partir de la couleur active ; un clic sélectionne sans recalculer la série).
+- La barre de titre porte l'épingle, les paramètres, « Réduire » (`showMinimized`, la fenêtre reste dans la barre des tâches) et fermer.
 - Fermer la fenêtre (×, Alt + F4) masque vers la zone de notification, ou quitte selon le réglage ; Échap masque
   toujours. Un second lancement réaffiche l'instance déjà ouverte par le tube nommé local.
 
