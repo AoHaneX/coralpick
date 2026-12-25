@@ -4,6 +4,7 @@
 
 - Bouton « Réduire » dans la barre de titre, à côté de l'épingle et des paramètres.
 - L'interface pour les assistants (`--api`) quitte avec le code 1 quand elle ne peut pas écrire sa réponse, au lieu de planter.
+- Si le nom du canal local des assistants est déjà pris, CoralPick le signale au lieu de l'ignorer ; une demande dont les arguments ne sont pas un objet reçoit une erreur claire.
 
 ## 1.1.0
 

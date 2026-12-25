@@ -10,6 +10,7 @@ import pytest
 from conftest import FakeRegistrar, FakeRunKey
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler
 from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import QPushButton
 
 from coralpick import __version__, agent, analysis, bridge, export, theme, winapi
@@ -207,3 +208,30 @@ def test_an_unwritable_response_is_a_failure_code_not_an_exception(tmp_path, qap
     request.write_text(json.dumps({"api": 1, "op": "info", "args": {}}), encoding="utf-8")
     assert bridge.run(request, tmp_path / "missing" / "response.json") == 1
     assert bridge.run(request, tmp_path / "response.json") == 0
+
+
+def test_a_pipe_name_that_is_already_taken_is_reported(qapp, tmp_path, monkeypatch):
+    shown: list[str] = []
+    monkeypatch.setattr(CoralPickApp, "notify", lambda self, text, error=False: shown.append(text))
+    # Windows refuses a pipe name that another account has reserved; the same account may open a second instance,
+    # so the refusal is simulated here.
+    monkeypatch.setattr(QLocalServer, "listen", lambda self, name: False)
+    name = "BlueShrimp.CoralPick.test-name-taken"
+    app = CoralPickApp(qapp, SettingsStore(tmp_path / "settings.json"), FakeRunKey(), FakeRegistrar(), name, True)
+    try:
+        assert app.server is None
+        assert any("canal des assistants" in text for text in shown)
+    finally:
+        app.shutdown()
+        app.window.deleteLater()
+
+
+def test_a_request_with_arguments_that_are_not_an_object_gets_an_error_answer(qapp, tmp_path):
+    app = CoralPickApp(qapp, SettingsStore(tmp_path / "settings.json"), FakeRunKey(), FakeRegistrar())
+    try:
+        answer = json.loads(app.serve_agent(b'{"api": 1, "op": "get_palette", "args": null}'))
+        assert answer == {"ok": False, "error": {"code": "invalid_input", "message": "Arguments invalides."}}
+        assert json.loads(app.serve_agent(b'{"api": 1, "op": "state", "args": {}}'))["ok"]
+    finally:
+        app.shutdown()
+        app.window.deleteLater()
