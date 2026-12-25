@@ -285,7 +285,7 @@ class MainWindow(QWidget):
         layout.setContentsMargins(14, 8, 14, 12)
         layout.setSpacing(10)
 
-        # Title bar: mascot, name, pin, settings, close.
+        # Title bar: mascot, name, pin, settings, minimize, close.
         self.title_bar = QWidget()
         title = QHBoxLayout(self.title_bar)
         title.setContentsMargins(0, 0, 0, 0)
@@ -301,13 +301,15 @@ class MainWindow(QWidget):
         self.pin.toggled.connect(self._pin_toggled)
         settings = self._tool("settings", "Paramètres")
         settings.clicked.connect(self.settingsRequested)
+        minimize = self._tool("minimize", "Réduire")
+        minimize.clicked.connect(self.showMinimized)
         close = self._tool("close", "Fermer")
         close.clicked.connect(self.closeRequested)
         title.addWidget(mascot)
         title.addSpacing(4)
         title.addWidget(name)
         title.addStretch()
-        for button in (self.pin, settings, close):
+        for button in (self.pin, settings, minimize, close):
             title.addWidget(button)
         layout.addWidget(self.title_bar)
 

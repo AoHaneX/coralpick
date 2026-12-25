@@ -138,5 +138,8 @@ def run(request_path: Path, response_path: Path) -> int:
         request = json.loads(request_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         request = None
-    response_path.write_text(json.dumps(answer(request, SettingsStore()), ensure_ascii=False), encoding="utf-8")
+    try:
+        response_path.write_text(json.dumps(answer(request, SettingsStore()), ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        return 1  # the caller reads the response file: a failure code tells it there is none
     return 0

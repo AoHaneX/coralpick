@@ -40,7 +40,7 @@ def self_test(report: Path) -> int:
         lines.append(f"CoralPick {__version__}")
         _check(
             not theme.app_icon().isNull()
-            and all(not theme.glyph(kind).isNull() for kind in ("settings", "pin", "close")),
+            and all(not theme.glyph(kind).isNull() for kind in ("settings", "pin", "minimize", "close")),
             "icônes introuvables",
         )
         _check(not theme.background().isNull(), "fond introuvable (module d'image WebP de Qt ?)")

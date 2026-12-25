@@ -124,11 +124,11 @@ class CoralPickApp(QObject):
             self.tray.show()
         self._told_about_tray = False
 
-        hotkey_error = None
+        startup_errors: list[str] = []
         try:
             self.hotkeys.apply(self.settings.hotkey)
         except HotkeyError as error:
-            hotkey_error = f"{error} Choisissez-en un autre dans les paramètres."
+            startup_errors.append(f"{error} Choisissez-en un autre dans les paramètres.")
         self._update_tooltip()
 
         self.server: QLocalServer | None = None
@@ -136,13 +136,17 @@ class CoralPickApp(QObject):
             self.server = QLocalServer(self)
             self.server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
             QLocalServer.removeServer(server_name)
-            self.server.listen(server_name)
-            self.server.newConnection.connect(self._other_instance)
+            if self.server.listen(server_name):
+                self.server.newConnection.connect(self._other_instance)
+            else:  # the name is taken (another account may have reserved it): assistants cannot reach this window
+                self.server.deleteLater()
+                self.server = None
+                startup_errors.append("Le canal des assistants est indisponible : un autre programme utilise son nom.")
 
         if not background or not self.has_tray:
             self.window.bring_to_front()
-        if hotkey_error:
-            self.notify(hotkey_error, error=True)
+        if startup_errors:  # one message: a second one would replace the first in the status line
+            self.notify(" ".join(startup_errors), error=True)
 
     # -- actions
     def hotkey_pressed(self, hotkey_id: int) -> None:
@@ -377,6 +381,8 @@ class CoralPickApp(QObject):
         try:
             request = json.loads(line)
             op, args = request["op"], request["args"]
+            if not isinstance(args, dict):
+                raise agent.AgentError("invalid_input", "Arguments invalides.")
             if request["api"] != agent.API_VERSION or op not in agent.READ_OPS | agent.WRITE_OPS:
                 raise agent.AgentError("invalid_input", "Demande non prise en charge.")
             if op in agent.WRITE_OPS and QApplication.activeModalWidget() is not None:
