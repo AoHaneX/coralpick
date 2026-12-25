@@ -23,4 +23,5 @@ dist/
 # packaging/coralpick.spec is versioned
 release/
 *.invalid.json
+Lancer-CoralPick.bat
 /AGENTS.md
