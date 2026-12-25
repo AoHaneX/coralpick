@@ -145,8 +145,8 @@ class CoralPickApp(QObject):
 
         if not background or not self.has_tray:
             self.window.bring_to_front()
-        for message in startup_errors:
-            self.notify(message, error=True)
+        if startup_errors:  # one message: a second one would replace the first in the status line
+            self.notify(" ".join(startup_errors), error=True)
 
     # -- actions
     def hotkey_pressed(self, hotkey_id: int) -> None:
